@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ميزانية الطبخ</title>
+<meta name="description" content="خطة أكل أسبوعية حسب ميزانيتك وعدد أفراد العائلة ونوع اللحم">
+<meta name="theme-color" content="#c4572a">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#faf6ef;--surface:#fff;--surface-2:#f4ede2;--ink:#2a2118;--muted:#7a6a58;--line:#eadfce;
+  --accent:#c4572a;--accent-ink:#fff;--accent-soft:#f8e3d8;--ok:#2f7d5b;--ok-soft:#dcefe5;--bad:#b83227;--bad-soft:#f7dcd8;
+  --gold:#b8862b;--shadow:0 1px 2px rgba(60,40,20,.06),0 4px 16px rgba(60,40,20,.06);color-scheme:light
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#17130f;--surface:#221c16;--surface-2:#2b241c;--ink:#f3ebe0;--muted:#b3a493;--line:#3a3027;
+  --accent:#e07a4a;--accent-ink:#1a120c;--accent-soft:#3b2519;--ok:#5cc093;--ok-soft:#1d3329;--bad:#ef6f62;--bad-soft:#3d1f1b;
+  --gold:#dcb15a;--shadow:none;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#17130f;--surface:#221c16;--surface-2:#2b241c;--ink:#f3ebe0;--muted:#b3a493;--line:#3a3027;
+  --accent:#e07a4a;--accent-ink:#1a120c;--accent-soft:#3b2519;--ok:#5cc093;--ok-soft:#1d3329;--bad:#ef6f62;--bad-soft:#3d1f1b;
+  --gold:#dcb15a;--shadow:none;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Cairo,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px 96px}
+header{padding:22px 0 8px}
+header h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.2px}
+header p{margin:2px 0 0;color:var(--muted);font-size:14px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+nav button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 4px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+section[role=tabpanel]{padding-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.card h2{margin:0 0 4px;font-size:17px}
+.card .hint{margin:0 0 12px;color:var(--muted);font-size:13px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)}
+input[type=number],input[type=text],select{width:100%;border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:9px 12px;font-size:16px;font-weight:700;color:var(--ink)}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--surface-2);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600;cursor:pointer;user-select:none}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chip small{opacity:.8;font-weight:600;margin-inline-start:4px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.seg .chip{border-radius:12px;text-align:center;padding:10px 8px;line-height:1.35}
+.seg .chip span{display:block;font-size:12px;font-weight:400;opacity:.85}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:12px 18px;font-weight:800;font-size:16px;cursor:pointer;background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);font-weight:700;font-size:14px;padding:8px 14px}
+.btn.small{font-size:13px;padding:6px 12px;border-radius:9px}
+.btn.wide{width:100%}
+.cta{position:sticky;bottom:12px;margin-top:8px}
+.muted{color:var(--muted)}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-size:20px;font-weight:800;line-height:1.2}
+.stat span{font-size:12px;color:var(--muted);font-weight:700}
+.stat.ok b{color:var(--ok)} .stat.bad b{color:var(--bad)}
+.meter{height:10px;background:var(--surface-2);border-radius:99px;overflow:hidden;display:flex;margin:4px 0 12px;border:1px solid var(--line)}
+.meter i{display:block;height:100%}
+.alert{border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px;border:1px solid}
+.alert.bad{background:var(--bad-soft);border-color:var(--bad);color:var(--ink)}
+.alert.ok{background:var(--ok-soft);border-color:var(--ok)}
+.day{display:grid;grid-template-columns:74px 1fr;gap:12px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.day .dn{font-weight:800;font-size:15px}
+.day .dn small{display:block;color:var(--muted);font-weight:600;font-size:12px}
+.day.left{background:transparent;border-style:dashed;padding:10px 14px}
+.day.out{background:var(--accent-soft);border-color:transparent}
+.dish h3{margin:0;font-size:17px;line-height:1.35}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.tag{font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.tag.two{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.dish .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.dish .price{font-weight:800;font-size:18px;margin-inline-end:auto}
+.dish .price small{font-size:12px;color:var(--muted);font-weight:600}
+.dish select{width:auto;font-size:13px;padding:6px 10px;font-weight:700}
+details{margin-top:8px}
+summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n{text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.q{color:var(--muted);white-space:nowrap}
+.shop h3{font-size:14px;margin:14px 0 4px;color:var(--muted)}
+.shop tr.done td{text-decoration:line-through;opacity:.5}
+.shop input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.prices td input{max-width:110px;padding:6px 8px;font-size:15px}
+.prices h3{font-size:14px;margin:16px 0 4px;color:var(--muted)}
+dialog{border:1px solid var(--line);border-radius:16px;padding:0;max-width:560px;width:calc(100% - 24px);background:var(--surface);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line)}
+dialog header h2{margin:0;font-size:17px}
+.opts{max-height:65vh;overflow:auto;padding:8px}
+.opt{display:flex;align-items:center;gap:10px;width:100%;text-align:start;border:0;background:transparent;border-radius:10px;padding:10px;cursor:pointer}
+.opt:hover{background:var(--surface-2)}
+.opt .t{flex:1}
+.opt .t b{display:block;font-size:15px}
+.opt .t span{font-size:12px;color:var(--muted)}
+.opt .c{font-weight:800;white-space:nowrap}
+.opt.over .c{color:var(--bad)}
+.empty{text-align:center;padding:40px 16px;color:var(--muted)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.on{opacity:1}
+@media (max-width:560px){
+  .sum{grid-template-columns:repeat(2,1fr)}
+  .day{grid-template-columns:1fr;gap:4px}
+  .day .dn small{display:inline;margin-inline-start:6px}
+  .seg{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🍲 ميزانية الطبخ</h1>
+    <p>حط ميزانية الأسبوع وعدد أفراد البيت، وهو يقترح لك شو تطبخ ويحسب الكميات والتكلفة.</p>
+  </header>
+  <nav role="tablist">
+    <button role="tab" data-tab="setup" aria-selected="true">الإعدادات</button>
+    <button role="tab" data-tab="plan" aria-selected="false">الخطة</button>
+    <button role="tab" data-tab="shop" aria-selected="false">المشتريات</button>
+    <button role="tab" data-tab="prices" aria-selected="false">الأسعار</button>
+  </nav>
+
+  <!-- SETUP -->
+  <section role="tabpanel" id="tab-setup">
+    <div class="card">
+      <h2>الميزانية والعائلة</h2>
+      <p class="hint">الصغار يُحسبون تقريباً نص حصة إلى ثلثين.</p>
+      <div class="row">
+        <label class="f">ميزانية الأسبوع (درهم)<input type="number" id="budget" min="0" step="10" inputmode="numeric"></label>
+        <label class="f">عدد الكبار<input type="number" id="adults" min="1" max="20" inputmode="numeric"></label>
+        <label class="f">عدد الصغار<input type="number" id="kids" min="0" max="20" inputmode="numeric"></label>
+        <label class="f">مبلغ محجوز للفطور والعشاء<input type="number" id="reserve" min="0" step="10" inputmode="numeric"></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>نوع المطبخ</h2>
+      <p class="hint">اختار مطبخ أو أكثر، أو خليها «أي مطبخ».</p>
+      <div class="chips" id="cuisines"></div>
+    </div>
+
+    <div class="card">
+      <h2>نوع اللحم 🥩</h2>
+      <p class="hint">أهم عامل في السعر. اختار نوع أو أكثر، والتطبيق يوزعها على الطبخات حسب الميزانية. السعر للكيلو — تقدر تعدّله من تبويب «الأسعار».</p>
+      <div class="chips" id="redMeats"></div>
+      <div class="row" style="margin-top:14px">
+        <label class="f">نوع الدجاج<select id="chickenType"></select></label>
+        <label class="f">نوع السمك<select id="fishType"></select></label>
+      </div>
+      <p class="hint" style="margin:14px 0 6px">نوع الطبخات المسموحة:</p>
+      <div class="chips" id="allow"></div>
+    </div>
+
+    <div class="card">
+      <h2>نظام الطبخ</h2>
+      <p class="hint">كل يوم طبخة جديدة، ولا الطبخة تكفي ليومين؟</p>
+      <div class="seg" id="pattern"></div>
+    </div>
+
+    <div class="card">
+      <h2>أيام الأكل من برا 🛵</h2>
+      <p class="hint">اختار الأيام اللي تطلبون فيها من مطعم، وكم ميزانية اليوم للعائلة كلها.</p>
+      <div class="chips" id="outDays"></div>
+      <div class="row" style="margin-top:14px">
+        <label class="f">ميزانية يوم الأكل من برا (للعائلة)<input type="number" id="outBudget" min="0" step="5" inputmode="numeric"></label>
+      </div>
+    </div>
+
+    <div class="cta"><button class="btn wide" id="go">✨ اقترح لي خطة الأسبوع</button></div>
+  </section>
+
+  <!-- PLAN -->
+  <section role="tabpanel" id="tab-plan" hidden></section>
+
+  <!-- SHOP -->
+  <section role="tabpanel" id="tab-shop" hidden></section>
+
+  <!-- PRICES -->
+  <section role="tabpanel" id="tab-prices" hidden></section>
+</div>
+
+<dialog id="swap">
+  <header><h2 id="swapTitle">بدّل الطبخة</h2><button class="btn ghost small" id="swapClose">إغلاق</button></header>
+  <div class="opts" id="swapList"></div>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ DATA ============ */
+// Prices: AED per kg (u:'l' = per litre, u:'pc' = per piece). Rough UAE estimates — user edits them.
+const CATALOG = {
+  // red meat
+  lamb_au:{n:'لحم غنم أسترالي',g:'red',p:36},
+  lamb_in:{n:'لحم غنم هندي',g:'red',p:32},
+  naimi:{n:'خاروف نعيمي (محلي)',g:'red',p:85},
+  veal:{n:'لحم عجل',g:'red',p:45},
+  beef:{n:'لحم بقر',g:'red',p:38},
+  // chicken
+  ch_fresh:{n:'دجاج طازج محلي',g:'chicken',p:22},
+  ch_frozen:{n:'دجاج مجمد',g:'chicken',p:13},
+  ch_breast:{n:'صدور دجاج',g:'chicken',p:28},
+  // fish & seafood
+  safi:{n:'سمك صافي',g:'fish',p:38},
+  sheri:{n:'سمك شعري',g:'fish',p:32},
+  hamour:{n:'سمك هامور',g:'fish',p:70},
+  salmon:{n:'سلمون',g:'fish',p:75},
+  shrimp:{n:'روبيان',g:'sea',p:50},
+  // veg
+  onion:{n:'بصل',g:'veg',p:3},tomato:{n:'طماطم',g:'veg',p:5},potato:{n:'بطاطا',g:'veg',p:4},
+  garlic:{n:'ثوم',g:'veg',p:12},carrot:{n:'جزر',g:'veg',p:4},zucchini:{n:'كوسا',g:'veg',p:7},
+  eggplant:{n:'باذنجان',g:'veg',p:6},okra:{n:'بامية',g:'veg',p:14},greenbeans:{n:'فاصوليا خضراء',g:'veg',p:10},
+  peas:{n:'بازلاء مجمدة',g:'veg',p:9},molokhia:{n:'ملوخية',g:'veg',p:12},capsicum:{n:'فلفل رومي',g:'veg',p:9},
+  cucumber:{n:'خيار',g:'veg',p:5},lettuce:{n:'خس',g:'veg',p:8},lemon:{n:'ليمون',g:'veg',p:7},herbs:{n:'بقدونس وكزبرة',g:'veg',p:10},
+  // grocery
+  rice:{n:'أرز بسمتي',g:'dry',p:9},egyrice:{n:'أرز مصري',g:'dry',p:7},lentils:{n:'عدس',g:'dry',p:8},
+  chickpeas:{n:'حمص حب',g:'dry',p:8},bulgur:{n:'برغل',g:'dry',p:7},freekeh:{n:'فريكة',g:'dry',p:18},
+  wheat:{n:'قمح هريس',g:'dry',p:8},pasta:{n:'معكرونة',g:'dry',p:7},noodles:{n:'نودلز',g:'dry',p:12},
+  vermicelli:{n:'شعيرية',g:'dry',p:8},flour:{n:'طحين',g:'dry',p:4},sugar:{n:'سكر',g:'dry',p:5},
+  bread:{n:'خبز عربي',g:'dry',p:6},regag:{n:'خبز رقاق',g:'dry',p:20},buns:{n:'خبز برجر',g:'dry',p:14},tortilla:{n:'خبز تورتيلا',g:'dry',p:18},
+  nuts:{n:'مكسرات (لوز/صنوبر)',g:'dry',p:60},spices:{n:'بهارات مشكلة',g:'dry',p:60},loomi:{n:'لومي',g:'dry',p:40},
+  tpaste:{n:'معجون طماطم',g:'dry',p:12},soy:{n:'صويا صوص',g:'dry',p:15,u:'l'},coconut:{n:'حليب جوز الهند',g:'dry',p:16,u:'l'},
+  oil:{n:'زيت طبخ',g:'dry',p:8,u:'l'},
+  // dairy
+  yogurt:{n:'لبن زبادي',g:'dairy',p:9},milk:{n:'حليب',g:'dairy',p:6,u:'l'},cream:{n:'كريمة طبخ',g:'dairy',p:18,u:'l'},
+  cheese:{n:'جبنة موزاريلا',g:'dairy',p:30},butter:{n:'زبدة',g:'dairy',p:35},ghee:{n:'سمن',g:'dairy',p:28},
+  eggs:{n:'بيض',g:'dairy',p:0.6,u:'pc'},
+};
+const GROUPS={red:'اللحوم الحمراء',chicken:'الدجاج',fish:'الأسماك',sea:'البحريات',veg:'الخضار والفواكه',dry:'البقالة',dairy:'الألبان والبيض'};
+const CUISINES={gulf:'إماراتي وخليجي',levant:'شامي',indian:'هندي وباكستاني',egypt:'مصري',italian:'إيطالي',asian:'آسيوي',intl:'عالمي'};
+const PCATS={red:'لحم أحمر',chicken:'دجاج',fish:'سمك',sea:'روبيان',veg:'نباتي'};
+const DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const PATTERNS={daily:['كل يوم طبخة','تنويع أكثر'],double:['كل طبخة ليومين','تعب أقل'],mixed:['مختلط','مرة ليومين ومرة ليوم']};
+
+// Recipes: grams per person (raw). p = protein category, pg = protein grams per person.
+const R=[
+ // Gulf
+ {id:'machboos_red',n:'مجبوس لحم',c:'gulf',p:'red',pg:200,i:{rice:120,onion:70,tomato:70,loomi:3,spices:6,oil:15,garlic:5,herbs:5}},
+ {id:'machboos_ch',n:'مجبوس دجاج',c:'gulf',p:'chicken',pg:250,i:{rice:120,onion:70,tomato:70,loomi:3,spices:6,oil:15,garlic:5,herbs:5}},
+ {id:'harees',n:'هريس',c:'gulf',p:'red',pg:120,i:{wheat:100,ghee:15,spices:2}},
+ {id:'thareed',n:'ثريد لحم',c:'gulf',p:'red',pg:180,i:{regag:60,potato:100,zucchini:70,carrot:50,onion:50,tomato:60,tpaste:10,spices:5,oil:10,loomi:2}},
+ {id:'saloona_ch',n:'صالونة دجاج مع عيش',c:'gulf',p:'chicken',pg:230,i:{potato:100,zucchini:60,carrot:50,tomato:80,onion:50,tpaste:10,spices:5,oil:10,rice:100}},
+ {id:'saloona_red',n:'صالونة لحم مع عيش',c:'gulf',p:'red',pg:180,i:{potato:100,zucchini:60,carrot:50,tomato:80,onion:50,tpaste:10,spices:5,oil:10,rice:100}},
+ {id:'madrooba',n:'مضروبة دجاج',c:'gulf',p:'chicken',pg:180,i:{rice:90,onion:40,tomato:40,ghee:10,spices:5}},
+ {id:'fish_rice',n:'سمك مقلي مع عيش أبيض',c:'gulf',p:'fish',pg:230,i:{rice:120,onion:50,lemon:20,spices:5,oil:30,flour:10}},
+ {id:'shrimp_machboos',n:'مكبوس روبيان',c:'gulf',p:'sea',pg:0,i:{shrimp:150,rice:120,onion:70,tomato:70,loomi:3,spices:6,oil:15,herbs:5}},
+ {id:'kabsa',n:'كبسة دجاج',c:'gulf',p:'chicken',pg:250,i:{rice:120,onion:60,tomato:60,carrot:30,spices:6,oil:15,nuts:5}},
+ {id:'fish_saloona',n:'صالونة سمك مع عيش',c:'gulf',p:'fish',pg:200,i:{tomato:90,onion:50,potato:80,tpaste:10,spices:5,oil:15,rice:100,garlic:5}},
+ // Levant
+ {id:'maqluba_ch',n:'مقلوبة دجاج بالباذنجان',c:'levant',p:'chicken',pg:220,i:{rice:110,eggplant:150,potato:80,onion:40,oil:30,spices:5,nuts:5}},
+ {id:'maqluba_red',n:'مقلوبة لحم',c:'levant',p:'red',pg:170,i:{rice:110,eggplant:150,potato:80,onion:40,oil:30,spices:5,nuts:5}},
+ {id:'mansaf',n:'منسف',c:'levant',p:'red',pg:220,i:{rice:120,yogurt:150,ghee:15,nuts:8,bread:30,spices:3}},
+ {id:'shakriyeh',n:'شاكرية مع رز',c:'levant',p:'red',pg:170,i:{yogurt:200,rice:100,onion:40,garlic:5,ghee:10,flour:5}},
+ {id:'fasolia',n:'فاصوليا بلحمة مع رز بشعيرية',c:'levant',p:'red',pg:120,i:{greenbeans:180,tomato:100,tpaste:10,onion:40,garlic:5,oil:15,rice:100,vermicelli:10}},
+ {id:'bamia',n:'بامية بلحمة مع رز',c:'levant',p:'red',pg:120,i:{okra:150,tomato:100,tpaste:15,garlic:8,oil:15,rice:100,vermicelli:10,herbs:5}},
+ {id:'bazella',n:'بازلاء وجزر بلحمة',c:'levant',p:'red',pg:120,i:{peas:130,carrot:70,tomato:80,tpaste:10,onion:40,oil:15,rice:100,vermicelli:10}},
+ {id:'mujaddara',n:'مجدرة مع سلطة',c:'levant',p:'veg',pg:0,i:{lentils:100,bulgur:60,onion:120,oil:30,cucumber:80,tomato:80,lettuce:50,lemon:15}},
+ {id:'freekeh',n:'فريكة بالدجاج',c:'levant',p:'chicken',pg:220,i:{freekeh:100,onion:40,ghee:10,nuts:8,spices:4}},
+ {id:'tawook',n:'شيش طاووق مع بطاطا',c:'levant',p:'chicken',pg:200,i:{yogurt:40,garlic:8,lemon:15,potato:150,oil:30,bread:50,capsicum:40}},
+ {id:'kofta',n:'كفتة بالصينية مع بطاطا',c:'levant',p:'red',pg:140,i:{potato:180,tomato:120,onion:50,herbs:10,tpaste:10,oil:10,bread:40}},
+ {id:'molokhia_lev',n:'ملوخية بالدجاج مع رز',c:'levant',p:'chicken',pg:200,i:{molokhia:150,garlic:10,herbs:10,lemon:10,rice:100,oil:15}},
+ {id:'musakhan',n:'مسخن',c:'levant',p:'chicken',pg:250,i:{onion:200,oil:40,bread:80,spices:6,nuts:5}},
+ {id:'koosa',n:'كوسا محشي',c:'levant',p:'red',pg:80,i:{zucchini:250,rice:60,tomato:80,tpaste:15,garlic:5,oil:10}},
+ // Indian
+ {id:'biryani_red',n:'برياني لحم',c:'indian',p:'red',pg:200,i:{rice:130,onion:100,yogurt:60,tomato:60,spices:8,ghee:12,oil:15,garlic:6,herbs:8}},
+ {id:'biryani_ch',n:'برياني دجاج',c:'indian',p:'chicken',pg:230,i:{rice:130,onion:100,yogurt:60,tomato:60,spices:8,ghee:12,oil:15,garlic:6,herbs:8}},
+ {id:'butter_ch',n:'دجاج بالزبدة مع رز',c:'indian',p:'chicken',pg:200,i:{butter:15,cream:40,tomato:100,tpaste:10,onion:40,spices:6,garlic:6,rice:110}},
+ {id:'dal',n:'دال عدس مع رز وخبز',c:'indian',p:'veg',pg:0,i:{lentils:90,onion:50,tomato:60,garlic:5,spices:4,ghee:10,rice:100,flour:40}},
+ {id:'keema',n:'كيما مطر مع رز',c:'indian',p:'red',pg:130,i:{peas:80,onion:60,tomato:80,spices:6,oil:15,garlic:5,rice:100,flour:30}},
+ {id:'curry_red',n:'كاري لحم مع رز',c:'indian',p:'red',pg:200,i:{onion:80,tomato:100,yogurt:40,spices:8,oil:20,garlic:8,rice:110}},
+ {id:'fish_curry',n:'كاري سمك بجوز الهند',c:'indian',p:'fish',pg:180,i:{coconut:80,tomato:80,onion:60,spices:6,oil:15,rice:110}},
+ {id:'chana',n:'حمص مسالا مع رز',c:'indian',p:'veg',pg:0,i:{chickpeas:100,onion:60,tomato:100,spices:6,oil:15,rice:100,flour:30}},
+ // Egyptian
+ {id:'koshari',n:'كشري',c:'egypt',p:'veg',pg:0,i:{egyrice:60,lentils:50,pasta:60,chickpeas:30,onion:80,tomato:120,tpaste:15,garlic:6,oil:30,vermicelli:10}},
+ {id:'molokhia_eg',n:'ملوخية مصرية بالدجاج',c:'egypt',p:'chicken',pg:230,i:{molokhia:150,garlic:12,ghee:10,egyrice:100,vermicelli:10}},
+ {id:'moussaka',n:'مسقعة باللحمة المفرومة',c:'egypt',p:'red',pg:80,i:{eggplant:250,tomato:120,tpaste:10,onion:40,capsicum:40,oil:40,egyrice:100}},
+ {id:'fatta',n:'فتة مصرية باللحمة',c:'egypt',p:'red',pg:180,i:{egyrice:100,bread:60,garlic:10,tomato:60,tpaste:10,ghee:15,lemon:5}},
+ {id:'bechamel',n:'مكرونة بشاميل',c:'egypt',p:'red',pg:100,i:{pasta:110,butter:15,flour:15,milk:150,onion:30,tpaste:10,cheese:20}},
+ // Italian
+ {id:'bolognese',n:'سباغيتي بولونيز',c:'italian',p:'red',pg:120,i:{pasta:120,tomato:120,tpaste:15,onion:40,garlic:6,oil:15,cheese:15}},
+ {id:'alfredo',n:'باستا دجاج بالكريمة',c:'italian',p:'chicken',pg:150,i:{pasta:120,cream:80,garlic:6,cheese:20,butter:10}},
+ {id:'lasagna',n:'لازانيا',c:'italian',p:'red',pg:120,i:{pasta:90,tomato:100,tpaste:15,milk:120,flour:12,butter:12,cheese:40,onion:30}},
+ {id:'pizza',n:'بيتزا منزلية بالدجاج والخضار',c:'italian',p:'chicken',pg:80,i:{flour:130,cheese:60,tomato:60,tpaste:15,capsicum:40,oil:15}},
+ // Asian
+ {id:'fried_rice',n:'أرز مقلي بالدجاج',c:'asian',p:'chicken',pg:140,i:{rice:120,eggs:1,peas:40,carrot:40,soy:15,oil:20,onion:30}},
+ {id:'sweet_sour',n:'دجاج حلو وحامض مع رز',c:'asian',p:'chicken',pg:170,i:{capsicum:80,onion:50,tpaste:15,flour:20,oil:30,soy:10,sugar:10,rice:110}},
+ {id:'thai_curry',n:'كاري تايلندي بالدجاج',c:'asian',p:'chicken',pg:160,i:{coconut:120,capsicum:50,zucchini:60,spices:5,rice:110,oil:10}},
+ {id:'shrimp_noodles',n:'نودلز بالروبيان',c:'asian',p:'sea',pg:0,i:{shrimp:100,noodles:100,capsicum:50,carrot:40,soy:15,garlic:6,oil:15}},
+ {id:'stirfry',n:'لحم بالخضار (ستير فراي) مع رز',c:'asian',p:'red',pg:140,i:{capsicum:80,onion:50,carrot:40,soy:20,garlic:6,oil:15,rice:110}},
+ // International
+ {id:'roast_ch',n:'دجاج بالفرن مع خضار',c:'intl',p:'chicken',pg:300,i:{potato:200,carrot:60,onion:40,garlic:8,oil:25,lemon:15,spices:4}},
+ {id:'burger',n:'برجر منزلي مع بطاطا',c:'intl',p:'red',pg:150,i:{buns:80,lettuce:20,tomato:40,cheese:20,potato:150,oil:30}},
+ {id:'fajita',n:'فاهيتا دجاج',c:'intl',p:'chicken',pg:170,i:{capsicum:120,onion:60,tortilla:70,cheese:20,spices:5,oil:15,yogurt:30}},
+ {id:'grilled_fish',n:'سمك مشوي مع بطاطا وسلطة',c:'intl',p:'fish',pg:250,i:{potato:180,lemon:20,garlic:5,oil:20,cucumber:60,tomato:60,lettuce:40}},
+];
+const RBY=Object.fromEntries(R.map(r=>[r.id,r]));
+
+/* ============ STATE ============ */
+const LS='mizaniya-v1';
+const DEFAULTS={budget:700,adults:2,kids:2,reserve:0,cuisines:[],red:['lamb_au'],chicken:'ch_fresh',fish:'safi',
+  allow:{red:true,chicken:true,fish:true,sea:true,veg:true},pattern:'mixed',outDays:[5,6],outBudget:120};
+let S=structuredClone(DEFAULTS), PR={}, CUSTOM=[], PLAN=null;
+function load(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S=Object.assign(structuredClone(DEFAULTS),d.s||{});S.allow=Object.assign({},DEFAULTS.allow,S.allow);PR=d.pr||{};CUSTOM=d.custom||[];PLAN=d.plan||null;}}catch(e){}
+  CUSTOM.forEach(m=>CATALOG[m.id]={n:m.n,g:'red',p:m.p,custom:true});}
+function save(){try{localStorage.setItem(LS,JSON.stringify({s:S,pr:PR,custom:CUSTOM,plan:PLAN}))}catch(e){}}
+const price=k=>(PR[k]??CATALOG[k]?.p??0);
+const unit=k=>CATALOG[k]?.u||'kg';
+const redTypes=()=>Object.keys(CATALOG).filter(k=>CATALOG[k].g==='red');
+const servings=()=>Math.max(0,+S.adults||0)+0.6*Math.max(0,+S.kids||0);
+const people=()=>Math.max(0,+S.adults||0)+Math.max(0,+S.kids||0);
+const fmt=n=>(Math.round(n)).toLocaleString('en-US')+' د.إ';
+const fmt1=n=>(n<10?n.toFixed(1):Math.round(n).toLocaleString('en-US'))+' د.إ';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ============ COST ============ */
+function proteinKey(r,meat){if(r.p==='red')return meat||S.red[0]||'lamb_au';if(r.p==='chicken')return S.chicken;if(r.p==='fish')return S.fish;return null;}
+function dishItems(r,meat,days){
+  const m=servings()*days, out=[];
+  const pk=proteinKey(r,meat);
+  if(pk&&r.pg)out.push({k:pk,amt:r.pg*m});
+  for(const[k,g]of Object.entries(r.i))out.push({k,amt:g*m});
+  out.forEach(o=>{o.cost=unit(o.k)==='pc'?o.amt*price(o.k):o.amt/1000*price(o.k)});
+  return out;
+}
+const dishCost=(r,meat,days)=>dishItems(r,meat,days).reduce((a,o)=>a+o.cost,0);
+function qtyStr(k,amt){
+  const u=unit(k);
+  if(u==='pc')return Math.ceil(amt)+' حبة';
+  const big=u==='l'?' لتر':' كغ',small=u==='l'?' مل':' غ';
+  if(amt>=1000)return (Math.ceil(amt/100)/10)+big;
+  return (Math.max(25,Math.ceil(amt/25)*25))+small;
+}
+
+/* ============ PLANNING ============ */
+function cookDays(){return [0,1,2,3,4,5,6].filter(d=>!S.outDays.includes(d));}
+function buildSlots(){
+  const days=cookDays(), slots=[];let i=0,toggle=true;
+  while(i<days.length){
+    let want=S.pattern==='daily'?1:S.pattern==='double'?2:(toggle?2:1);
+    if(want===2&&days[i+1]===days[i]+1){slots.push({days:[days[i],days[i+1]]});i+=2;}
+    else{slots.push({days:[days[i]]});i+=1;}
+    toggle=!toggle;
+  }
+  return slots;
+}
+function pool(){
+  return R.filter(r=>(!S.cuisines.length||S.cuisines.includes(r.c))&&S.allow[r.p]&&(r.p!=='red'||S.red.length));
+}
+const outCost=()=>S.outDays.length*(+S.outBudget||0);
+const available=()=>(+S.budget||0)-outCost()-(+S.reserve||0);
+function planCost(p){return p.slots.reduce((a,s)=>a+dishCost(RBY[s.rid],s.meat,s.days.length),0);}
+function scorePlan(slots,avail){
+  let cost=0,pen=0,reds=0;const cs=new Set(),ps=new Set();
+  slots.forEach((s,i)=>{const r=RBY[s.rid];cost+=dishCost(r,s.meat,s.days.length);cs.add(r.c);ps.add(r.p);if(r.p==='red')reds++;
+    if(i&&RBY[slots[i-1].rid].p===r.p)pen+=2;if(i&&RBY[slots[i-1].rid].c===r.c&&S.cuisines.length!==1)pen+=.7;});
+  if(slots.length>2&&reds/slots.length>.6)pen+=3;
+  const over=Math.max(0,cost-avail);
+  return {cost,score:-over*10-pen+cs.size*.4+ps.size*.6+(over?0:4*cost/Math.max(1,avail))+Math.random()*2.5};
+}
+function generate(){
+  const slots=buildSlots(),P=pool(),avail=available();
+  if(!P.length){toast('ما في طبخات تطابق اختياراتك — وسّع المطابخ أو أنواع الطبخات');return false;}
+  let best=null;
+  for(let t=0;t<3000;t++){
+    const used=new Set();
+    const cand=slots.map(s=>{
+      let opts=P.filter(r=>!used.has(r.id));if(!opts.length)opts=P;
+      const r=opts[Math.floor(Math.random()*opts.length)];used.add(r.id);
+      return {days:s.days,rid:r.id,meat:r.p==='red'?S.red[Math.floor(Math.random()*S.red.length)]:null};
+    });
+    const sc=scorePlan(cand,avail);
+    if(!best||sc.score>best.score)best={score:sc.score,slots:cand};
+  }
+  PLAN={slots:best.slots,outDays:[...S.outDays],checked:{},at:Date.now()};
+  save();return true;
+}
+
+/* ============ RENDER: SETUP ============ */
+function chip(label,pressed,on,extra=''){const b=document.createElement('button');b.type='button';b.className='chip';b.setAttribute('aria-pressed',pressed);b.innerHTML=label+extra;b.onclick=on;return b;}
+function renderSetup(){
+  for(const id of['budget','adults','kids','reserve','outBudget']){const el=$('#'+id);el.value=S[id];el.oninput=()=>{S[id]=el.value===''?0:+el.value;save();}}
+  const cz=$('#cuisines');cz.innerHTML='';
+  cz.append(chip('أي مطبخ',!S.cuisines.length,()=>{S.cuisines=[];save();renderSetup();}));
+  for(const[k,v]of Object.entries(CUISINES))cz.append(chip(v,S.cuisines.includes(k),()=>{
+    S.cuisines=S.cuisines.includes(k)?S.cuisines.filter(x=>x!==k):[...S.cuisines,k];save();renderSetup();}));
+  const rm=$('#redMeats');rm.innerHTML='';
+  for(const k of redTypes())rm.append(chip(esc(CATALOG[k].n),S.red.includes(k),()=>{
+    S.red=S.red.includes(k)?S.red.filter(x=>x!==k):[...S.red,k];save();renderSetup();},`<small>${price(k)}/كغ</small>`));
+  const fill=(sel,g,key)=>{sel.innerHTML=Object.keys(CATALOG).filter(k=>CATALOG[k].g===g).map(k=>`<option value="${k}" ${S[key]===k?'selected':''}>${esc(CATALOG[k].n)} · ${price(k)}</option>`).join('');sel.onchange=()=>{S[key]=sel.value;save();}};
+  fill($('#chickenType'),'chicken','chicken');fill($('#fishType'),'fish','fish');
+  const al=$('#allow');al.innerHTML='';
+  for(const[k,v]of Object.entries(PCATS))al.append(chip(v,!!S.allow[k],()=>{S.allow[k]=!S.allow[k];save();renderSetup();}));
+  const pt=$('#pattern');pt.innerHTML='';
+  for(const[k,[a,b]]of Object.entries(PATTERNS))pt.append(chip(a,S.pattern===k,()=>{S.pattern=k;save();renderSetup();},`<span>${b}</span>`));
+  const od=$('#outDays');od.innerHTML='';
+  DAYS.forEach((d,i)=>od.append(chip(d,S.outDays.includes(i),()=>{
+    S.outDays=S.outDays.includes(i)?S.outDays.filter(x=>x!==i):[...S.outDays,i].sort();save();renderSetup();})));
+}
+
+/* ============ RENDER: PLAN ============ */
+function eatOutIdea(pp){
+  if(pp<12)return 'فلافل، مناقيش، أو شاورما';
+  if(pp<25)return 'شاورما، بروستد، أو برياني من مطعم شعبي';
+  if(pp<45)return 'مندي أو مشاوي من مطعم عائلي';
+  return 'مطعم عائلي أو سي فود';
+}
+function renderPlan(){
+  const el=$('#tab-plan');
+  if(!PLAN){el.innerHTML=`<div class="empty"><p>ما في خطة بعد.</p><button class="btn" onclick="showTab('setup')">روح للإعدادات</button></div>`;return;}
+  const avail=available(),cook=planCost(PLAN),out=S.outDays.length*(+S.outBudget||0),res=+S.reserve||0,budget=+S.budget||0;
+  const total=cook+out+res,left=budget-total;
+  const pct=x=>budget>0?Math.min(100,x/budget*100):0;
+  let h=`<div class="sum">
+    <div class="stat"><span>الميزانية</span><b>${fmt(budget)}</b></div>
+    <div class="stat"><span>طبخ البيت</span><b>${fmt(cook)}</b></div>
+    <div class="stat"><span>أكل من برا${res?' + المحجوز':''}</span><b>${fmt(out+res)}</b></div>
+    <div class="stat ${left>=0?'ok':'bad'}"><span>${left>=0?'يتبقى':'زيادة'}</span><b>${fmt(Math.abs(left))}</b></div></div>
+    <div class="meter" aria-hidden="true"><i style="width:${pct(cook)}%;background:var(--accent)"></i><i style="width:${pct(out+res)}%;background:var(--gold)"></i></div>`;
+  if(avail<=0)h+=`<div class="alert bad">ميزانية الأكل من برا والمحجوز أكبر من ميزانية الأسبوع كلها. قلّل أيام الأكل من برا أو ميزانيتها.</div>`;
+  else if(left<0){
+    const cheapest=redTypes().sort((a,b)=>price(a)-price(b))[0];
+    const alt=PLAN.slots.reduce((a,s)=>a+dishCost(RBY[s.rid],RBY[s.rid].p==='red'?cheapest:s.meat,s.days.length),0);
+    const save1=cook-alt;
+    h+=`<div class="alert bad"><b>الخطة أعلى من الميزانية بـ ${fmt(-left)}.</b> `+
+      (save1>1?`لو استخدمت <b>${esc(CATALOG[cheapest].n)}</b> بدل الأنواع الحالية توفر حوالي <b>${fmt(save1)}</b>. `:'')+
+      `جرّب «اقترح غيرها»، أو بدّل طبخة غالية بطبخة دجاج أو نباتية، أو قلّل أيام الأكل من برا.</div>`;
+  }
+  h+=`<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap"><button class="btn ghost" id="regen">🔄 اقترح غيرها</button><button class="btn ghost" onclick="showTab('shop')">🛒 قائمة المشتريات</button></div>`;
+  const pp=people()?(+S.outBudget||0)/people():0;
+  for(let d=0;d<7;d++){
+    if(S.outDays.includes(d)){
+      h+=`<div class="day out"><div class="dn">${DAYS[d]}</div><div class="dish"><h3>🛵 أكل من برا</h3>
+        <div class="muted" style="font-size:14px">ميزانية ${fmt(+S.outBudget||0)} — حوالي ${fmt1(pp)} للشخص. اقتراح: ${eatOutIdea(pp)}</div></div></div>`;continue;}
+    const si=PLAN.slots.findIndex(s=>s.days.includes(d));
+    if(si<0){h+=`<div class="day left"><div class="dn">${DAYS[d]}</div><div class="muted">الخطة تغيرت — اضغط «اقترح غيرها»</div></div>`;continue;}
+    const s=PLAN.slots[si],r=RBY[s.rid];
+    if(s.days[0]!==d){h+=`<div class="day left"><div class="dn">${DAYS[d]}</div><div class="muted">♻️ باقي طبخة ${DAYS[s.days[0]]}: <b style="color:var(--ink)">${esc(r.n)}</b></div></div>`;continue;}
+    const items=dishItems(r,s.meat,s.days.length),cost=items.reduce((a,o)=>a+o.cost,0);
+    const pk=proteinKey(r,s.meat);
+    const meatSel=r.p==='red'?`<select data-meat="${si}" aria-label="نوع اللحم">${redTypes().map(k=>`<option value="${k}" ${k===pk?'selected':''}>${esc(CATALOG[k].n)} (${price(k)}/كغ)</option>`).join('')}</select>`:'';
+    h+=`<div class="day"><div class="dn">${DAYS[d]}${s.days.length>1?`<small>+ ${DAYS[s.days[1]]}</small>`:''}</div>
+      <div class="dish"><h3>${esc(r.n)}</h3>
+      <div class="tags"><span class="tag">${CUISINES[r.c]}</span>${pk?`<span class="tag">${esc(CATALOG[pk].n)}</span>`:`<span class="tag">${PCATS[r.p]}</span>`}${s.days.length>1?'<span class="tag two">تكفي ليومين</span>':''}</div>
+      <div class="bar"><span class="price">${fmt(cost)} <small>· ${fmt1(cost/s.days.length/Math.max(1,people()))} للشخص باليوم</small></span>${meatSel}<button class="btn ghost small" data-swap="${si}">بدّل</button></div>
+      <details><summary>المكونات والكميات (${s.days.length>1?'ليومين':'ليوم'})</summary><table>${items.map(o=>`<tr><td>${esc(CATALOG[o.k].n)}</td><td class="q">${qtyStr(o.k,o.amt)}</td><td class="n">${fmt1(o.cost)}</td></tr>`).join('')}</table></details>
+      </div></div>`;
+  }
+  h+=`<p class="muted" style="font-size:12px">الكميات للطبخة الرئيسية (الغدا) لـ ${S.adults} كبار و${S.kids} صغار. الأسعار تقديرية — عدّلها من تبويب «الأسعار» حسب السوق اللي تشتري منه.</p>`;
+  el.innerHTML=h;
+  $('#regen').onclick=()=>{if(generate()){renderPlan();toast('خطة جديدة 👌');}};
+  el.querySelectorAll('[data-meat]').forEach(sel=>sel.onchange=()=>{PLAN.slots[+sel.dataset.meat].meat=sel.value;save();renderPlan();});
+  el.querySelectorAll('[data-swap]').forEach(b=>b.onclick=()=>openSwap(+b.dataset.swap));
+}
+function openSwap(si){
+  const s=PLAN.slots[si],cur=RBY[s.rid],used=new Set(PLAN.slots.map(x=>x.rid));
+  const others=planCost(PLAN)-dishCost(cur,s.meat,s.days.length);
+  const room=available()-others;
+  const list=pool().filter(r=>r.id===cur.id||!used.has(r.id)).map(r=>{
+    const meat=r.p==='red'?(cur.p==='red'&&s.meat?s.meat:S.red[0]):null;
+    return {r,meat,cost:dishCost(r,meat,s.days.length)};}).sort((a,b)=>a.cost-b.cost);
+  $('#swapTitle').textContent=`بدّل طبخة ${DAYS[s.days[0]]}`;
+  $('#swapList').innerHTML=`<p class="muted" style="font-size:13px;margin:4px 10px 8px">المتاح لهالطبخة ضمن الميزانية: <b>${fmt(Math.max(0,room))}</b></p>`+
+    list.map(o=>`<button class="opt ${o.cost>room?'over':''}" data-rid="${o.r.id}" data-meat="${o.meat||''}"><span class="t"><b>${esc(o.r.n)}${o.r.id===cur.id?' ✓':''}</b><span>${CUISINES[o.r.c]} · ${o.meat?esc(CATALOG[o.meat].n):PCATS[o.r.p]}</span></span><span class="c">${fmt(o.cost)}</span></button>`).join('');
+  $('#swapList').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{s.rid=b.dataset.rid;s.meat=b.dataset.meat||null;save();$('#swap').close();renderPlan();});
+  $('#swap').showModal();
+}
+
+/* ============ RENDER: SHOP ============ */
+function shopAgg(){
+  const agg={};
+  for(const s of PLAN.slots)for(const o of dishItems(RBY[s.rid],s.meat,s.days.length)){agg[o.k]=agg[o.k]||{amt:0,cost:0};agg[o.k].amt+=o.amt;agg[o.k].cost+=o.cost;}
+  return agg;
+}
+function renderShop(){
+  const el=$('#tab-shop');
+  if(!PLAN){el.innerHTML=`<div class="empty">اعمل خطة أول من الإعدادات.</div>`;return;}
+  const agg=shopAgg();let total=0,h='<div class="card shop">';
+  for(const g of Object.keys(GROUPS)){
+    const ks=Object.keys(agg).filter(k=>CATALOG[k].g===g).sort((a,b)=>agg[b].cost-agg[a].cost);if(!ks.length)continue;
+    h+=`<h3>${GROUPS[g]}</h3><table>`;
+    for(const k of ks){total+=agg[k].cost;const done=PLAN.checked?.[k];
+      h+=`<tr class="${done?'done':''}"><td style="width:28px"><input type="checkbox" data-k="${k}" ${done?'checked':''} aria-label="${esc(CATALOG[k].n)}"></td><td>${esc(CATALOG[k].n)}</td><td class="q">${qtyStr(k,agg[k].amt)}</td><td class="n">${fmt1(agg[k].cost)}</td></tr>`;}
+    h+='</table>';
+  }
+  h+=`<p style="margin:14px 0 0;font-weight:800;display:flex;justify-content:space-between"><span>المجموع التقريبي</span><span>${fmt(total)}</span></p>
+    <p class="muted" style="font-size:12px;margin:4px 0 0">البهارات والزيت محسوبة بقدر الاستهلاك — إذا عندك منها بالبيت شطّبها.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="shareShop">📤 شارك القائمة (واتساب)</button><button class="btn ghost" id="copyShop">نسخ</button></div>`;
+  el.innerHTML=h;
+  el.querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=()=>{PLAN.checked=PLAN.checked||{};PLAN.checked[c.dataset.k]=c.checked;save();c.closest('tr').classList.toggle('done',c.checked);});
+  const text=()=>{let t='🛒 مشتريات الأسبوع\n';for(const g of Object.keys(GROUPS)){const ks=Object.keys(agg).filter(k=>CATALOG[k].g===g);if(!ks.length)continue;t+=`\n${GROUPS[g]}:\n`;ks.forEach(k=>t+=`- ${CATALOG[k].n}: ${qtyStr(k,agg[k].amt)}\n`);}return t+`\nالتكلفة التقريبية: ${fmt(total)}`;};
+  $('#copyShop').onclick=()=>navigator.clipboard?.writeText(text()).then(()=>toast('انسخت ✔'),()=>toast('ما قدرت أنسخ'));
+  $('#shareShop').onclick=()=>{const t=text();if(navigator.share)navigator.share({text:t}).catch(()=>{});else window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');};
+}
+
+/* ============ RENDER: PRICES ============ */
+function renderPrices(){
+  const el=$('#tab-prices');
+  let h=`<div class="card prices"><h2>أسعار السوق</h2><p class="hint">أسعار تقديرية لأسواق الإمارات بالدرهم (للكيلو، أو للتر، أو للحبة). عدّلها حسب الجمعية أو السوق اللي تشتري منه، وتنحفظ على جهازك.</p>`;
+  for(const[g,gn]of Object.entries(GROUPS)){
+    const ks=Object.keys(CATALOG).filter(k=>CATALOG[k].g===g);if(!ks.length)continue;
+    h+=`<h3>${gn}</h3><table>`;
+    for(const k of ks){const u=unit(k)==='pc'?'/حبة':unit(k)==='l'?'/لتر':'/كغ';
+      h+=`<tr><td>${esc(CATALOG[k].n)}${CATALOG[k].custom?` <button class="btn ghost small" data-del="${k}">حذف</button>`:''}</td><td class="n"><input type="number" step="0.5" min="0" data-p="${k}" value="${price(k)}" inputmode="decimal"> <span class="muted" style="font-size:12px">${u}</span></td></tr>`;}
+    h+='</table>';
+    if(g==='red')h+=`<div class="row" style="margin-top:10px;align-items:end"><label class="f">إضافة نوع لحم<input type="text" id="newMeatN" placeholder="مثلاً: لحم غنم سوداني"></label><label class="f">السعر للكيلو<input type="number" id="newMeatP" min="0" step="0.5"></label><button class="btn ghost" id="addMeat">إضافة</button></div>`;
+  }
+  h+=`<div style="margin-top:16px"><button class="btn ghost" id="resetPrices">رجّع الأسعار الافتراضية</button></div></div>`;
+  el.innerHTML=h;
+  el.querySelectorAll('[data-p]').forEach(i=>i.onchange=()=>{const v=parseFloat(i.value);if(isNaN(v)||v<0)return;PR[i.dataset.p]=v;save();toast('انحفظ السعر');});
+  el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k=b.dataset.del;CUSTOM=CUSTOM.filter(m=>m.id!==k);delete CATALOG[k];S.red=S.red.filter(x=>x!==k);if(PLAN)PLAN.slots.forEach(s=>{if(s.meat===k)s.meat=S.red[0]||'lamb_au'});save();renderPrices();});
+  $('#addMeat').onclick=()=>{const n=$('#newMeatN').value.trim(),p=parseFloat($('#newMeatP').value);if(!n||isNaN(p)){toast('اكتب الاسم والسعر');return;}
+    const id='c_'+Date.now();CUSTOM.push({id,n,p});CATALOG[id]={n,g:'red',p,custom:true};save();renderPrices();toast('انضاف ✔');};
+  $('#resetPrices').onclick=()=>{if(confirm('ترجع كل الأسعار للافتراضي؟')){PR={};save();renderPrices();}};
+}
+
+/* ============ TABS & UTILS ============ */
+function showTab(t){
+  document.querySelectorAll('nav [role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
+  document.querySelectorAll('[role=tabpanel]').forEach(p=>p.hidden=p.id!=='tab-'+t);
+  if(t==='setup')renderSetup();if(t==='plan')renderPlan();if(t==='shop')renderShop();if(t==='prices')renderPrices();
+  try{localStorage.setItem(LS+'-tab',t)}catch(e){}
+  window.scrollTo({top:0});
+}
+let tt;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1800);}
+document.querySelectorAll('nav [role=tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+$('#swapClose').onclick=()=>$('#swap').close();
+$('#go').onclick=()=>{
+  if(!(+S.adults>0)){toast('حط عدد الكبار');return;}
+  if(S.allow.red&&!S.red.length&&!S.allow.chicken&&!S.allow.fish&&!S.allow.sea&&!S.allow.veg){toast('اختار نوع لحم واحد على الأقل');return;}
+  if(generate())showTab('plan');
+};
+load();
+let start='setup';try{start=localStorage.getItem(LS+'-tab')||'setup'}catch(e){}
+showTab(PLAN?start:'setup');
+</script>
+</body>
+</html>
