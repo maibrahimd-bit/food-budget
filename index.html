@@ -24,6 +24,7 @@
   --accent:#e07a4a;--accent-ink:#1a120c;--accent-soft:#3b2519;--ok:#5cc093;--ok-soft:#1d3329;--bad:#ef6f62;--bad-soft:#3d1f1b;
   --gold:#dcb15a;--shadow:none;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Cairo,system-ui,sans-serif}
 button,input,select{font:inherit;color:inherit}
@@ -123,6 +124,12 @@ input[type=date]{width:100%;border:1px solid var(--line);background:var(--surfac
 .rec h4{margin:10px 0 4px;font-size:14px}
 .rec ol{margin:0;padding-inline-start:20px;font-size:14px}.rec li{margin-bottom:4px}
 .rec .yt{margin-top:10px;text-decoration:none}
+.irow{display:grid;grid-template-columns:1fr 100px auto;gap:6px;margin-bottom:6px}
+.irow select,.irow input{font-size:14px;padding:7px 8px}
+textarea{width:100%;border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:9px 12px;font:inherit;font-size:15px;color:var(--ink);resize:vertical}
+.mform{padding:16px}
+.mrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;width:100%;text-align:start;border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:8px 12px;margin-bottom:6px;cursor:pointer}
+.mrow span{font-size:12px}.mrow .ed{margin-inline-start:auto;color:var(--accent);font-weight:700}
 #printArea{display:none}
 @media print{
   @page{size:A4;margin:14mm}
@@ -195,6 +202,13 @@ input[type=date]{width:100%;border:1px solid var(--line);background:var(--surfac
     </div>
 
     <div class="card">
+      <h2>⭐ أكلاتي</h2>
+      <p class="hint">أكلة مو موجودة بالقائمة؟ أضفها بمكوناتها، والتطبيق يحسب سعرها ويحطها بالخطة.</p>
+      <div id="mineList"></div>
+      <button type="button" class="btn ghost" id="mineAdd" style="margin-top:10px">➕ أضف أكلة</button>
+    </div>
+
+    <div class="card">
       <h2>نظام الطبخ</h2>
       <p class="hint">كل يوم طبخة جديدة، ولا الطبخة تكفي ليومين؟</p>
       <div class="seg" id="pattern"></div>
@@ -225,6 +239,24 @@ input[type=date]{width:100%;border:1px solid var(--line);background:var(--surfac
 <dialog id="swap">
   <header><h2 id="swapTitle">بدّل الطبخة</h2><button class="btn ghost small" id="swapClose">إغلاق</button></header>
   <div class="opts" id="swapList"></div>
+</dialog>
+<dialog id="mine">
+  <header><h2 id="mineTitle">أكلة من عندي</h2><button class="btn ghost small" id="mineClose">إغلاق</button></header>
+  <div class="opts mform">
+    <label class="f">اسم الأكلة<input type="text" id="mN" placeholder="مثلاً: مقلوبة زهرة"></label>
+    <div class="row">
+      <label class="f">المطبخ<select id="mC"></select></label>
+      <label class="f">النوع<select id="mP"></select></label>
+      <label class="f" id="mPGw">كمية اللحم/الدجاج/السمك للشخص (غ)<input type="number" id="mPG" min="0" step="10" inputmode="numeric"></label>
+    </div>
+    <p class="hint" style="margin:10px 0 4px">المكونات (الكمية للشخص الواحد بالغرام — للبيض بالحبة). اختياري.</p>
+    <div id="mI"></div>
+    <button type="button" class="btn ghost small" id="mIAdd">+ مكوّن</button>
+    <label class="f" style="margin-top:12px">أو/وأيضاً: تكلفة تقديرية لباقي المكونات للشخص (درهم)<input type="number" id="mX" min="0" step="0.5" inputmode="decimal" placeholder="مثلاً 3"></label>
+    <label class="f" style="margin-top:12px">طريقة العمل (كل خطوة بسطر) — اختياري<textarea id="mS" rows="4"></textarea></label>
+    <label class="f" style="margin-top:12px">رابط فيديو (يوتيوب) — اختياري<input type="text" id="mY" inputmode="url" placeholder="https://youtube.com/..."></label>
+    <div class="actions" style="margin-top:14px"><button class="btn" id="mineSave">حفظ</button><button class="btn ghost" id="mineDel" hidden>حذف</button></div>
+  </div>
 </dialog>
 <div class="toast" id="toast"></div>
 <div id="printArea" aria-hidden="true"></div>
@@ -392,6 +424,60 @@ const STEPS={
  grilled_fish:['شقّ السمك وتبّله بالثوم والليمون والبهارات.','اشويه بالفرن على ٢٠٠ درجة ٢٥–٣٠ دقيقة.','قطّع البطاطا واشويها معه.','قدّمه مع سلطة خيار وطماطم وخس.'],
 };
 const ytLink=r=>'https://www.youtube.com/results?search_query='+encodeURIComponent('طريقة عمل '+r.n);
+// ---- More Levantine dishes ----
+Object.assign(CATALOG,{
+  grapeleaves:{n:'ورق عنب',g:'veg',p:20},cabbage:{n:'ملفوف',g:'veg',p:4},
+  tahini:{n:'طحينة',g:'dry',p:22},moghrabieh:{n:'مغربية (مفتول)',g:'dry',p:14},
+});
+R.push(
+ {id:'kibbeh_tray',n:'كبة بالصينية مع لبن',c:'levant',p:'red',pg:120,i:{bulgur:70,onion:60,nuts:8,oil:20,spices:4,yogurt:100}},
+ {id:'kibbeh_labanieh',n:'كبة لبنية مع رز',c:'levant',p:'red',pg:110,i:{bulgur:60,onion:40,yogurt:250,garlic:5,ghee:8,rice:60,spices:3,flour:5}},
+ {id:'kibbeh_fried',n:'كبة مقلية مع سلطة',c:'levant',p:'red',pg:120,i:{bulgur:70,onion:60,nuts:8,oil:50,spices:4,cucumber:80,tomato:80,lettuce:40,lemon:10}},
+ {id:'yabraq',n:'ورق عنب بلحمة (يبرق)',c:'levant',p:'red',pg:120,i:{grapeleaves:80,rice:70,tomato:60,lemon:25,oil:20,spices:3,garlic:5}},
+ {id:'malfouf',n:'ملفوف محشي',c:'levant',p:'red',pg:70,i:{cabbage:300,rice:70,garlic:8,lemon:20,oil:10,spices:3}},
+ {id:'sheikh_mahshi',n:'شيخ المحشي (باذنجان محشي) مع رز',c:'levant',p:'red',pg:100,i:{eggplant:250,onion:40,tomato:80,tpaste:15,nuts:5,oil:30,rice:100}},
+ {id:'dawood_basha',n:'داود باشا مع رز',c:'levant',p:'red',pg:130,i:{onion:80,tomato:100,tpaste:15,nuts:5,oil:15,rice:100,vermicelli:10,spices:4}},
+ {id:'kofta_tahini',n:'كفتة بالطحينة',c:'levant',p:'red',pg:140,i:{potato:150,tahini:40,lemon:15,garlic:5,onion:40,herbs:10,nuts:5,oil:10}},
+ {id:'shish_barak',n:'شيش برك',c:'levant',p:'red',pg:80,i:{flour:80,onion:40,yogurt:250,garlic:6,ghee:8,herbs:5,spices:3}},
+ {id:'kousa_laban',n:'كوسا باللبن',c:'levant',p:'red',pg:80,i:{zucchini:250,yogurt:200,rice:60,garlic:5,ghee:5,spices:3}},
+ {id:'yakhneh_potato',n:'يخنة بطاطا بلحمة مع رز',c:'levant',p:'red',pg:120,i:{potato:200,tomato:100,tpaste:10,onion:40,garlic:5,oil:15,rice:100,vermicelli:10}},
+ {id:'ouzi',n:'أوزي (رز بلحمة وبازلاء)',c:'levant',p:'red',pg:150,i:{rice:120,peas:50,carrot:30,nuts:10,ghee:12,spices:6}},
+ {id:'kabab_hindi',n:'كباب هندي (كفتة بصلصة الطماطم)',c:'levant',p:'red',pg:140,i:{onion:60,tomato:150,tpaste:15,potato:120,oil:15,herbs:8,rice:100}},
+ {id:'mashawi',n:'مشاوي لحم مع بطاطا',c:'levant',p:'red',pg:220,i:{onion:50,capsicum:50,tomato:50,bread:60,potato:120,oil:15,spices:4,herbs:10,lemon:10}},
+ {id:'shawarma',n:'شاورما دجاج منزلية',c:'levant',p:'chicken',pg:200,i:{bread:80,garlic:15,yogurt:30,oil:20,lemon:15,spices:5,potato:100,cucumber:40}},
+ {id:'fatteh_ch',n:'فتة دجاج',c:'levant',p:'chicken',pg:200,i:{rice:100,bread:50,yogurt:150,garlic:6,ghee:10,nuts:8}},
+ {id:'moghrabieh',n:'مغربية بالدجاج',c:'levant',p:'chicken',pg:220,i:{moghrabieh:110,chickpeas:30,onion:120,spices:6,ghee:10}},
+ {id:'sayadieh',n:'صيادية سمك',c:'levant',p:'fish',pg:220,i:{rice:120,onion:120,nuts:8,oil:30,spices:5,lemon:10,tahini:15}},
+ {id:'fatteh_hummus',n:'فتة حمص',c:'levant',p:'veg',pg:0,i:{chickpeas:100,bread:60,yogurt:150,tahini:20,garlic:6,ghee:10,nuts:8,lemon:10}},
+ {id:'mnazaleh',n:'منزلة باذنجان مع رز',c:'levant',p:'veg',pg:0,i:{eggplant:250,chickpeas:40,tomato:120,onion:60,garlic:6,oil:40,rice:100}},
+ {id:'lentil_soup',n:'شوربة عدس مع فتوش',c:'levant',p:'veg',pg:0,i:{lentils:80,onion:40,carrot:40,oil:15,bread:50,lettuce:50,tomato:70,cucumber:70,lemon:15,herbs:10,spices:3}},
+);
+Object.assign(STEPS,{
+ kibbeh_tray:['انقع البرغل الناعم ربع ساعة واعصره.','اعجنه مع نص اللحم وبصلة مبشورة وبهارات لين يصير عجينة ناعمة (مكينة أو كبة).','الحشوة: قلّي باقي اللحم مع البصل والمكسرات والبهارات.','بصينية مدهونة: طبقة عجينة، ثم الحشوة، ثم طبقة عجينة. قطّعها مربعات واسقيها زيت.','ادخلها الفرن ٣٥–٤٠ دقيقة على ٢٠٠ درجة، وقدّمها مع اللبن.'],
+ kibbeh_labanieh:['حضّر عجينة الكبة (برغل ولحم وبصل)، وشكّلها كرات صغيرة محشية أو سادة.','اخلط اللبن مع ملعقة طحين أو نشا، وحرّكه على النار باتجاه واحد لين يغلي.','زيد كرات الكبة على اللبن واتركها ١٥ دقيقة.','قلّي الثوم مع النعنع الناشف بالسمن وزيده فوقها.','قدّمها مع الرز.'],
+ kibbeh_fried:['حضّر عجينة الكبة (برغل ولحم وبصل وبهارات).','الحشوة: لحم مفروم مقلي مع البصل والمكسرات.','خذ قطعة عجينة، افتحها بإصبعك، واحشيها وسكّرها على شكل بيضاوي.','اقليها بزيت غزير لين تتحمّر (أو اشويها بالفرن).','قدّمها مع سلطة وليمون.'],
+ yabraq:['اسلق ورق العنب دقيقتين إذا كان طازج.','اخلط الرز مع اللحم المفروم (أو مكعبات) والطماطم والبهارات والزيت.','لفّ الورق أصابع رفيعة.','رتّب قطع اللحم أو الريش بأسفل القدر، والورق فوقها.','زيد الماي والليمون، وحط صحن فوقها، واتركها على نار هادية ساعة.'],
+ malfouf:['افرط الملفوف واسلق الأوراق لين تطرى، وقطّعها.','اخلط الرز واللحم المفروم والبهارات.','لفّ الأوراق أصابع.','رتّبها بالقدر وبين الطبقات فصوص ثوم.','زيد الماي والليمون، واتركها على نار هادية ٤٥ دقيقة.'],
+ sheikh_mahshi:['قشّر الباذنجان مقلّم واقليه أو اشويه.','قلّي البصل واللحم المفروم والبهارات والمكسرات.','شقّ الباذنجان واحشيه باللحم.','رتّبه بصينية واسقيه بالطماطم والمعجون والماي.','ادخله الفرن ٣٠ دقيقة، وقدّمه مع الرز.'],
+ dawood_basha:['اخلط اللحم المفروم مع البصل المبشور والبهارات، وشكّله كرات صغيرة.','حمّر الكرات بالزيت وطلّعها.','قلّي البصل، وزيد الطماطم والمعجون والماي.','رجّع الكرات على الصلصة واتركها ٢٠ دقيقة.','زيّنها بالصنوبر، وقدّمها مع الرز بشعيرية.'],
+ kofta_tahini:['اخلط اللحم المفروم مع البصل والبقدونس والبهارات، وافرده بصينية.','زيد شرايح البطاطا المقلية أو المشوية فوقه.','اخلط الطحينة مع الليمون والثوم والماي لين تصير صلصة سائلة.','اسقي الصينية بالطحينة.','ادخلها الفرن ٣٥ دقيقة، وزيّنها بالمكسرات.'],
+ shish_barak:['اعجن الطحين مع الماي والملح، واتركه يرتاح.','الحشوة: لحم مفروم مقلي مع البصل والبهارات.','افرد العجينة، وقطّعها دوائر صغيرة، واحشيها وسكّرها على شكل أذن.','حمّرها بالفرن ١٠ دقايق.','اطبخ اللبن متل الكبة اللبنية، وزيد الشيش برك ١٠ دقايق، وفوقها ثوم ونعنع بالسمن.'],
+ kousa_laban:['احفر الكوسا، واحشيها بالرز واللحم والبهارات.','اسلقها بماي وملح ٢٠ دقيقة.','اطبخ اللبن مع النشا باتجاه واحد لين يغلي.','زيد الكوسا مع شوي من ماي السلق على اللبن ١٥ دقيقة.','فوقها ثوم ونعنع بالسمن.'],
+ yakhneh_potato:['قلّب اللحم مع البصل والثوم.','زيد الماي واتركه يستوي نص ساعة.','زيد البطاطا مكعبات والطماطم والمعجون، واتركها ٢٥ دقيقة.','قدّمها مع الرز بشعيرية.'],
+ ouzi:['اسلق اللحم مع البهارات، واحتفظ بالمرق.','قلّي البازلاء والجزر بالسمن.','زيد الرز والبهارات وقلّبه، ثم المرق، واتركه يستوي.','قدّم الرز واللحم فوقه، مع المكسرات المحمّصة.','(اختياري) لفّه بعجينة الفيلو وادخله الفرن.'],
+ kabab_hindi:['اخلط اللحم المفروم مع البصل والبقدونس والبهارات، وشكّله أصابع.','حمّرها بالزيت أو الفرن.','رتّبها بصينية مع شرايح البطاطا.','اسقيها بالطماطم المهروسة والمعجون.','ادخلها الفرن ٣٠ دقيقة، وقدّمها مع الرز أو الخبز.'],
+ mashawi:['قطّع اللحم مكعبات، وتبّله بالبصل والبهارات والزيت ليلة.','اشكه بأسياخ مع البصل والفلفل والطماطم.','اشويه على الفحم أو الفرن.','قدّمه مع البطاطا والخبز والبقدونس بالسماق.'],
+ shawarma:['تبّل الدجاج (أفخاذ أو صدور شرايح) بالزبادي والليمون والثوم والبهارات ليلة.','اشويه بالفرن على حرارة عالية، أو بالمقلاة، لين يتحمّر.','قطّعه شرايح رقيقة.','حضّر الثومية: ثوم وزيت وليمون بالخلاط.','لفّه بالخبز مع الثومية والمخلل والبطاطا.'],
+ fatteh_ch:['اسلق الدجاج مع البهارات، واحتفظ بالمرق.','اطبخ الرز بشوي من المرق.','حمّص الخبز مكعبات.','اخلط الزبادي مع الثوم.','طبقات: خبز مسقي بالمرق، ثم رز، ثم دجاج، ثم لبن، وفوقه مكسرات بالسمن.'],
+ moghrabieh:['اسلق الدجاج مع البهارات (كراوية وقرفة)، واحتفظ بالمرق.','اسلق البصل الصغير وقلّبه.','حمّص المغربية بالسمن، وزيد المرق واتركها لين تستوي.','زيد الحمص والبصل.','قدّمها مع الدجاج.'],
+ sayadieh:['تبّل السمك واقليه، وطلّعه.','اقلي البصل كثير لين يصير بني غامق.','زيد ماي على البصل واغليه، وصفّيه (هذا لون الرز).','زيد الرز والبهارات (كمون) على ماي البصل واطبخه.','قدّمه مع السمك والمكسرات وصلصة الطحينة.'],
+ fatteh_hummus:['اسلق الحمص (أو استخدم معلّب) وسخّنه بمايه.','حمّص الخبز مكعبات.','اخلط اللبن مع الطحينة والثوم والليمون.','طبقات: خبز، ثم حمص بشوي من مايه، ثم اللبن.','فوقها مكسرات مقلية بالسمن ورشة كمون.'],
+ mnazaleh:['قطّع الباذنجان مكعبات واقليه أو اشويه.','قلّي البصل والثوم.','زيد الطماطم والحمص والباذنجان والبهارات.','اتركها ٢٠ دقيقة على نار هادية.','قدّمها مع الرز.'],
+ lentil_soup:['قلّي البصل والجزر.','زيد العدس والماي والكمون، واتركه ٢٥ دقيقة.','اخلطه بالخلاط لين ينعم.','فتوش: خس وطماطم وخيار وبقدونس مع خبز محمّص وليمون وزيت وسماق.','قدّم الشوربة مع الفتوش والليمون.'],
+});
+
+CATALOG._extra={n:'مكونات أخرى (تقديري)',g:'dry',p:0,u:'est'};
+R.forEach(r=>RBY[r.id]=r);
 
 
 /* ============ STATE ============ */
@@ -402,11 +488,11 @@ const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 function nextSunday(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+((7-d.getDay())%7));return iso(d);}
 const DEFAULTS={budget:700,adults:2,kids:2,reserve:0,cuisines:[],red:['lamb_au'],chicken:'ch_fresh',fish:'safi',
   allow:{red:true,chicken:true,fish:true,sea:true,veg:true},pattern:'mixed',outDays:[5,6],outBudget:120,start:nextSunday()};
-let S=structuredClone(DEFAULTS), PR={}, CUSTOM=[], MONTH=null, W=0; // W: week index, -1 = month overview
+let S=structuredClone(DEFAULTS), PR={}, CUSTOM=[], MINE=[], MONTH=null, W=0; // W: week index, -1 = month overview
 function load(){try{const d=JSON.parse(localStorage.getItem(LS)||'null')||JSON.parse(localStorage.getItem('mizaniya-v1')||'null');
-  if(d){S=Object.assign(structuredClone(DEFAULTS),d.s||{});S.allow=Object.assign({},DEFAULTS.allow,S.allow);PR=d.pr||{};CUSTOM=d.custom||[];MONTH=d.month||null;W=d.w??0;}}catch(e){}
-  CUSTOM.forEach(m=>CATALOG[m.id]={n:m.n,g:'red',p:m.p,custom:true});}
-function save(){try{localStorage.setItem(LS,JSON.stringify({s:S,pr:PR,custom:CUSTOM,month:MONTH,w:W}))}catch(e){}}
+  if(d){S=Object.assign(structuredClone(DEFAULTS),d.s||{});S.allow=Object.assign({},DEFAULTS.allow,S.allow);PR=d.pr||{};CUSTOM=d.custom||[];MINE=d.mine||[];MONTH=d.month||null;W=d.w??0;}}catch(e){}
+  CUSTOM.forEach(m=>CATALOG[m.id]={n:m.n,g:'red',p:m.p,custom:true});MINE.forEach(addMineToR);}
+function save(){try{localStorage.setItem(LS,JSON.stringify({s:S,pr:PR,custom:CUSTOM,mine:MINE,month:MONTH,w:W}))}catch(e){}}
 const price=k=>(PR[k]??CATALOG[k]?.p??0);
 const unit=k=>CATALOG[k]?.u||'kg';
 const redTypes=()=>Object.keys(CATALOG).filter(k=>CATALOG[k].g==='red');
@@ -429,13 +515,15 @@ function dishItems(r,meat,days){
   const m=servings()*days, out=[];
   const pk=proteinKey(r,meat);
   if(pk&&r.pg)out.push({k:pk,amt:r.pg*m});
-  for(const[k,g]of Object.entries(r.i))out.push({k,amt:g*m});
+  for(const[k,g]of Object.entries(r.i))if(CATALOG[k])out.push({k,amt:g*m});
   out.forEach(o=>{o.cost=unit(o.k)==='pc'?o.amt*price(o.k):o.amt/1000*price(o.k)});
+  if(r.extra>0)out.push({k:'_extra',amt:0,cost:r.extra*m});
   return out;
 }
 const dishCost=(r,meat,days)=>dishItems(r,meat,days).reduce((a,o)=>a+o.cost,0);
 function qtyStr(k,amt){
   const u=unit(k);
+  if(u==='est')return '—';
   if(u==='pc')return Math.ceil(amt)+' حبة';
   const big=u==='l'?' لتر':' كغ',small=u==='l'?' مل':' غ';
   if(amt>=1000)return (Math.ceil(amt/100)/10)+big;
@@ -454,10 +542,10 @@ function buildSlots(){
   }
   return slots;
 }
-function pool(){return R.filter(r=>(!S.cuisines.length||S.cuisines.includes(r.c))&&S.allow[r.p]&&(r.p!=='red'||S.red.length));}
+function pool(){return R.filter(r=>(r.mine?S.mine!==false:(!S.cuisines.length||S.cuisines.includes(r.c)))&&S.allow[r.p]&&(r.p!=='red'||S.red.length));}
 const outCost=()=>S.outDays.length*(+S.outBudget||0);
 const available=()=>(+S.budget||0)-outCost()-(+S.reserve||0);
-const weekCook=wk=>wk.slots.reduce((a,s)=>a+dishCost(RBY[s.rid],s.meat,s.days.length),0);
+const weekCook=wk=>wk.slots.reduce((a,s)=>a+(RBY[s.rid]?dishCost(RBY[s.rid],s.meat,s.days.length):0),0);
 const weekOut=wk=>wk.outDays.length*(+S.outBudget||0);
 function scorePlan(slots,avail,seen){
   let cost=0,pen=0,reds=0;const cs=new Set(),ps=new Set();
@@ -508,6 +596,8 @@ function renderSetup(){
   fill($('#chickenType'),'chicken','chicken');fill($('#fishType'),'fish','fish');
   const al=$('#allow');al.innerHTML='';
   for(const[k,v]of Object.entries(PCATS))al.append(chip(v,!!S.allow[k],()=>{S.allow[k]=!S.allow[k];save();renderSetup();}));
+  al.append(chip('⭐ أكلاتي',S.mine!==false,()=>{S.mine=S.mine===false;save();renderSetup();}));
+  renderMineList();
   const pt=$('#pattern');pt.innerHTML='';
   for(const[k,[a,b]]of Object.entries(PATTERNS))pt.append(chip(a,S.pattern===k,()=>{S.pattern=k;save();renderSetup();},`<span>${b}</span>`));
   const od=$('#outDays');od.innerHTML='';
@@ -580,12 +670,12 @@ function renderPlan(){
     const meatSel=r.p==='red'&&!locked?`<select data-meat="${si}" aria-label="نوع اللحم">${redTypes().map(k=>`<option value="${k}" ${k===pk?'selected':''}>${esc(CATALOG[k].n)} (${price(k)}/كغ)</option>`).join('')}</select>`:'';
     h+=`<div class="day">${dl}
       <div class="dish"><h3>${esc(r.n)}</h3>
-      <div class="tags"><span class="tag">${CUISINES[r.c]}</span>${pk?`<span class="tag">${esc(CATALOG[pk].n)}</span>`:`<span class="tag">${PCATS[r.p]}</span>`}${s.days.length>1?`<span class="tag two">تكفي ليومين</span>`:''}</div>
+      <div class="tags"><span class="tag">${cname(r.c)}</span>${pk?`<span class="tag">${esc(CATALOG[pk].n)}</span>`:`<span class="tag">${PCATS[r.p]}</span>`}${s.days.length>1?`<span class="tag two">تكفي ليومين</span>`:''}</div>
       <div class="bar"><span class="price">${fmt(cost)} <small>· ${fmt1(cost/s.days.length/Math.max(1,people()))} للشخص باليوم</small></span>${locked?'':`<span class="len" role="group" aria-label="مدة الطبخة"><button data-len="${si}:1" aria-pressed="${s.days.length===1}">ليوم</button><button data-len="${si}:2" aria-pressed="${s.days.length===2}" ${d<6&&!wk.outDays.includes(d+1)?'':'disabled'}>ليومين</button></span>`}${meatSel}${locked?'':`<button class="btn ghost small" data-swap="${si}">بدّل</button>`}</div>
       <details class="rec"><summary>📖 الوصفة وطريقة العمل</summary>
         <h4>المكونات (${s.days.length>1?'ليومين':'ليوم'})</h4><table>${items.map(o=>`<tr><td>${esc(CATALOG[o.k].n)}</td><td class="q">${qtyStr(o.k,o.amt)}</td><td class="n">${fmt1(o.cost)}</td></tr>`).join('')}</table>
-        <h4>طريقة العمل</h4><ol>${(STEPS[r.id]||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
-        <a class="btn ghost small yt" href="${ytLink(r)}" target="_blank" rel="noopener">▶️ فيديوهات «${esc(r.n)}» على يوتيوب</a></details>
+        ${(r.steps||STEPS[r.id]||[]).length?`<h4>طريقة العمل</h4><ol>${(r.steps||STEPS[r.id]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}
+        <a class="btn ghost small yt" href="${esc(r.yt||ytLink(r))}" target="_blank" rel="noopener">▶️ ${r.yt?'فيديو الطبخة':`فيديوهات «${esc(r.n)}» على يوتيوب`}</a></details>
       </div></div>`;
   }
   h+=`<p class="muted" style="font-size:12px">الكميات للطبخة الرئيسية (الغدا) لـ ${S.adults} كبار و${S.kids} صغار. الأسعار تقديرية — عدّلها من تبويب «الأسعار».</p>`;
@@ -622,6 +712,66 @@ function renderMonth(el){
   $('#printM').onclick=()=>printWeeks([0,1,2,3]);
   $('#shareM').onclick=()=>shareText(monthText());
 }
+/* ============ MY DISHES (user-entered) ============ */
+const PDEF={red:180,chicken:220,fish:200,sea:150,veg:0};
+const cname=c=>CUISINES[c]||'أكلاتي';
+function addMineToR(r){r.mine=true;const i=R.findIndex(x=>x.id===r.id);if(i>=0)R[i]=r;else R.push(r);RBY[r.id]=r;}
+function fixMissing(){ // replace plan slots whose dish no longer exists
+  MONTH?.weeks.forEach((wk,w)=>wk.slots.forEach((s,i)=>{if(!RBY[s.rid]){const n=pickNew(w,s.days);wk.slots[i]=n;}}));
+}
+let mineCtx=null; // {id?:string, slot?:number}
+function ingRow(k='',g=''){
+  const opts=Object.keys(CATALOG).filter(x=>!x.startsWith('_')&&!['red','chicken','fish'].includes(CATALOG[x].g)).map(x=>`<option value="${x}" ${x===k?'selected':''}>${esc(CATALOG[x].n)}</option>`).join('');
+  const d=document.createElement('div');d.className='irow';
+  d.innerHTML=`<select aria-label="المكوّن"><option value="">— اختار —</option>${opts}</select><input type="number" min="0" step="5" placeholder="غ للشخص" value="${g}" aria-label="الكمية للشخص"><button type="button" class="btn ghost small" aria-label="حذف">✕</button>`;
+  d.querySelector('button').onclick=()=>d.remove();
+  return d;
+}
+function openMine(id,slot){
+  const r=id?RBY[id]:null;mineCtx={id,slot};
+  $('#mineTitle').textContent=r?'تعديل أكلة':'➕ أكلة من عندي';
+  $('#mN').value=r?.n||'';
+  $('#mC').innerHTML=Object.entries({...CUISINES,other:'أخرى'}).map(([k,v])=>`<option value="${k}" ${(r?.c||'other')===k?'selected':''}>${v}</option>`).join('');
+  $('#mP').innerHTML=Object.entries(PCATS).map(([k,v])=>`<option value="${k}" ${(r?.p||'red')===k?'selected':''}>${v}</option>`).join('');
+  const pg=r?(r.p==='sea'?(r.i.shrimp||0):r.pg):PDEF.red;
+  $('#mPG').value=pg;
+  $('#mP').onchange=()=>{$('#mPG').value=PDEF[$('#mP').value];$('#mPGw').hidden=$('#mP').value==='veg';};
+  $('#mPGw').hidden=(r?.p||'red')==='veg';
+  const rows=$('#mI');rows.innerHTML='';
+  if(r)Object.entries(r.i).forEach(([k,g])=>{if(!(r.p==='sea'&&k==='shrimp'))rows.append(ingRow(k,g));});
+  if(!rows.children.length){rows.append(ingRow());rows.append(ingRow());}
+  $('#mX').value=r?.extra||'';
+  $('#mS').value=(r?.steps||[]).join('\n');
+  $('#mY').value=r?.yt||'';
+  $('#mineDel').hidden=!r;
+  if($('#swap').open)$('#swap').close();
+  $('#mine').showModal();
+}
+function saveMine(){
+  const n=$('#mN').value.trim();if(!n){toast('اكتب اسم الأكلة');return;}
+  const p=$('#mP').value,pg=Math.max(0,+$('#mPG').value||0),i={};
+  $('#mI').querySelectorAll('.irow').forEach(row=>{const k=row.querySelector('select').value,g=+row.querySelector('input').value||0;if(k&&g>0)i[k]=(i[k]||0)+g;});
+  if(p==='sea'&&pg)i.shrimp=pg;
+  const yt=$('#mY').value.trim();
+  const r={id:mineCtx.id||('u_'+Date.now()),n,c:$('#mC').value,p,pg:(p==='sea'||p==='veg')?0:pg,i,
+    extra:Math.max(0,+$('#mX').value||0),steps:$('#mS').value.split('\n').map(x=>x.trim()).filter(Boolean),yt:/^https?:\/\//.test(yt)?yt:''};
+  const j=MINE.findIndex(x=>x.id===r.id);if(j>=0)MINE[j]=r;else MINE.push(r);
+  addMineToR(r);
+  if(mineCtx.slot!=null&&MONTH){const s=MONTH.weeks[W].slots[mineCtx.slot];s.rid=r.id;s.meat=r.p==='red'?(s.meat||S.red[0]||'lamb_au'):null;}
+  save();$('#mine').close();toast('انحفظت الأكلة ✔');
+  renderMineList();if(!$('#tab-plan').hidden)renderPlan();
+}
+function deleteMine(){
+  const id=mineCtx.id;if(!id||!confirm('تحذف هالأكلة؟ إذا كانت بالخطة بتنحط مكانها أكلة ثانية.'))return;
+  MINE=MINE.filter(x=>x.id!==id);const i=R.findIndex(x=>x.id===id);if(i>=0)R.splice(i,1);delete RBY[id];
+  fixMissing();save();$('#mine').close();renderMineList();if(!$('#tab-plan').hidden)renderPlan();
+}
+function renderMineList(){
+  const el=$('#mineList');if(!el)return;
+  el.innerHTML=MINE.length?MINE.map(r=>`<button type="button" class="mrow" data-mid="${r.id}"><b>${esc(r.n)}</b><span class="muted">${cname(r.c)} · ${PCATS[r.p]} · تقريباً ${fmt1(dishCost(r,r.p==='red'?S.red[0]:null,1)/Math.max(1,servings()))} للشخص</span><span class="ed">تعديل</span></button>`).join(''):'<p class="muted" style="margin:0;font-size:13px">ما أضفت أكلات بعد.</p>';
+  el.querySelectorAll('[data-mid]').forEach(b=>b.onclick=()=>openMine(b.dataset.mid));
+}
+
 function pickNew(w,days){
   const wk=MONTH.weeks[w],used=new Set(wk.slots.map(x=>x.rid)),seen=seenExcept(w);
   const room=available()-weekCook(wk);
@@ -654,9 +804,10 @@ function openSwap(si){
     const meat=r.p==='red'?(cur.p==='red'&&s.meat?s.meat:S.red[0]):null;
     return {r,meat,cost:dishCost(r,meat,s.days.length)};}).sort((a,b)=>a.cost-b.cost);
   $('#swapTitle').textContent=`بدّل طبخة ${DAYS[s.days[0]]} ${dstr(dayDate(W,s.days[0]))}`;
-  $('#swapList').innerHTML=`<p class="muted" style="font-size:13px;margin:4px 10px 8px">المتاح لهالطبخة ضمن ميزانية الأسبوع: <b>${fmt(Math.max(0,room))}</b></p>`+
-    list.map(o=>`<button class="opt ${o.cost>room?'over':''}" data-rid="${o.r.id}" data-meat="${o.meat||''}"><span class="t"><b>${esc(o.r.n)}${o.r.id===cur.id?' ✓':''}</b><span>${CUISINES[o.r.c]} · ${o.meat?esc(CATALOG[o.meat].n):PCATS[o.r.p]}${seen[o.r.id]?' · موجودة بأسبوع ثاني':''}</span></span><span class="c">${fmt(o.cost)}</span></button>`).join('');
+  $('#swapList').innerHTML=`<button class="btn ghost wide" style="margin:4px 0 8px" id="swapMine">➕ أكلة من عندي (مو بالقائمة)</button><p class="muted" style="font-size:13px;margin:4px 10px 8px">المتاح لهالطبخة ضمن ميزانية الأسبوع: <b>${fmt(Math.max(0,room))}</b></p>`+
+    list.map(o=>`<button class="opt ${o.cost>room?'over':''}" data-rid="${o.r.id}" data-meat="${o.meat||''}"><span class="t"><b>${esc(o.r.n)}${o.r.id===cur.id?' ✓':''}</b><span>${cname(o.r.c)} · ${o.meat?esc(CATALOG[o.meat].n):PCATS[o.r.p]}${seen[o.r.id]?' · موجودة بأسبوع ثاني':''}</span></span><span class="c">${fmt(o.cost)}</span></button>`).join('');
   $('#swapList').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{s.rid=b.dataset.rid;s.meat=b.dataset.meat||null;save();$('#swap').close();renderPlan();});
+  $('#swapMine').onclick=()=>openMine(null,si);
   $('#swap').showModal();
 }
 
@@ -742,7 +893,7 @@ function renderPrices(){
   const el=$('#tab-prices');
   let h=`<div class="card prices"><h2>أسعار السوق</h2><p class="hint">أسعار تقديرية لأسواق الإمارات بالدرهم (للكيلو، أو للتر، أو للحبة). عدّلها حسب الجمعية أو السوق اللي تشتري منه، وتنحفظ على جهازك.</p>`;
   for(const[g,gn]of Object.entries(GROUPS)){
-    const ks=Object.keys(CATALOG).filter(k=>CATALOG[k].g===g);if(!ks.length)continue;
+    const ks=Object.keys(CATALOG).filter(k=>CATALOG[k].g===g&&!k.startsWith('_'));if(!ks.length)continue;
     h+=`<h3>${gn}</h3><table>`;
     for(const k of ks){const u=unit(k)==='pc'?'/حبة':unit(k)==='l'?'/لتر':'/كغ';
       h+=`<tr><td>${esc(CATALOG[k].n)}${CATALOG[k].custom?` <button class="btn ghost small" data-del="${k}">حذف</button>`:''}</td><td class="n"><input type="number" step="0.5" min="0" data-p="${k}" value="${price(k)}" inputmode="decimal"> <span class="muted" style="font-size:12px">${u}</span></td></tr>`;}
@@ -770,12 +921,17 @@ function showTab(t){
 let tt;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1800);}
 document.querySelectorAll('nav [role=tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 $('#swapClose').onclick=()=>$('#swap').close();
+$('#mineClose').onclick=()=>$('#mine').close();
+$('#mineAdd').onclick=()=>openMine(null);
+$('#mIAdd').onclick=()=>$('#mI').append(ingRow());
+$('#mineSave').onclick=saveMine;
+$('#mineDel').onclick=deleteMine;
 $('#go').onclick=()=>{
   if(!(+S.adults>0)){toast('حط عدد الكبار');return;}
   if(MONTH?.locked&&!confirm('عندك خطة شهر معتمدة. تبي تستبدلها بخطة جديدة؟'))return;
   if(generateMonth())showTab('plan');
 };
-load();
+load();fixMissing();
 let start='setup';try{start=localStorage.getItem(LS+'-tab')||'setup'}catch(e){}
 showTab(MONTH?start:'setup');
 </script>
