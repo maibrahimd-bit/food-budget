@@ -104,7 +104,35 @@ dialog header h2{margin:0;font-size:17px}
 .empty{text-align:center;padding:40px 16px;color:var(--muted)}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
 .toast.on{opacity:1}
+input[type=date]{width:100%;border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:8px 12px;font-size:16px;font-weight:700;color:var(--ink)}
+.weeks{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}
+.wk{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:6px 4px;cursor:pointer;line-height:1.3;text-align:center}
+.wk b{display:block;font-size:13px}.wk span{display:block;font-size:11px;color:var(--muted)}
+.wk.on{background:var(--ink);border-color:var(--ink)}.wk.on b,.wk.on span{color:var(--bg)}
+.alert.warn{background:var(--accent-soft);border-color:var(--accent)}
+.lockbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.mweek{padding:12px 0;border-bottom:1px solid var(--line)}.mweek:first-child{padding-top:0}.mweek:last-child{border:0;padding-bottom:0}
+.mh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.mh .mc{margin-inline-start:auto;font-weight:800}
+.mc.ok{color:var(--ok)}.mc.bad{color:var(--bad)}
+#printArea{display:none}
+@media print{
+  @page{size:A4;margin:14mm}
+  body{background:#fff;color:#000}
+  .wrap,dialog,.toast{display:none!important}
+  #printArea{display:block;font-size:12pt;color:#000}
+  #printArea h1{font-size:20pt;margin:0 0 2px}#printArea h2{font-size:14pt;margin:16px 0 6px}
+  #printArea h3{font-size:11pt;margin:0 0 4px;color:#555}
+  .pm{margin:2px 0 10px;color:#444}
+  .pt{width:100%;border-collapse:collapse}.pt th,.pt td{border:1px solid #999;padding:6px 8px;text-align:right}.pt th{background:#eee}
+  .pt tr.po td{background:#f6f0e6}
+  .pshop{columns:2;column-gap:24px}.pg{break-inside:avoid;margin-bottom:10px}
+  .pi{display:flex;align-items:center;gap:6px;padding:2px 0}.pq{margin-inline-start:auto;color:#444}
+  .box{width:11px;height:11px;border:1.5px solid #000;display:inline-block;flex:none}
+  .brk{break-before:page}
+}
 @media (max-width:560px){
+  .weeks{grid-template-columns:repeat(3,1fr)}
   .sum{grid-template-columns:repeat(2,1fr)}
   .day{grid-template-columns:1fr;gap:4px}
   .day .dn small{display:inline;margin-inline-start:6px}
@@ -135,7 +163,9 @@ dialog header h2{margin:0;font-size:17px}
         <label class="f">عدد الكبار<input type="number" id="adults" min="1" max="20" inputmode="numeric"></label>
         <label class="f">عدد الصغار<input type="number" id="kids" min="0" max="20" inputmode="numeric"></label>
         <label class="f">مبلغ محجوز للفطور والعشاء<input type="number" id="reserve" min="0" step="10" inputmode="numeric"></label>
+        <label class="f">بداية الشهر<input type="date" id="start"></label>
       </div>
+      <p class="hint" id="monthHint" style="margin:12px 0 0"></p>
     </div>
 
     <div class="card">
@@ -171,7 +201,7 @@ dialog header h2{margin:0;font-size:17px}
       </div>
     </div>
 
-    <div class="cta"><button class="btn wide" id="go">✨ اقترح لي خطة الأسبوع</button></div>
+    <div class="cta"><button class="btn wide" id="go">✨ اقترح لي خطة الشهر (٤ أسابيع)</button></div>
   </section>
 
   <!-- PLAN -->
@@ -189,6 +219,7 @@ dialog header h2{margin:0;font-size:17px}
   <div class="opts" id="swapList"></div>
 </dialog>
 <div class="toast" id="toast"></div>
+<div id="printArea" aria-hidden="true"></div>
 
 <script>
 /* ============ DATA ============ */
@@ -300,13 +331,18 @@ const R=[
 const RBY=Object.fromEntries(R.map(r=>[r.id,r]));
 
 /* ============ STATE ============ */
-const LS='mizaniya-v1';
+const LS='mizaniya-v2';
+const AR_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const WEEKS=4;
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function nextSunday(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+((7-d.getDay())%7));return iso(d);}
 const DEFAULTS={budget:700,adults:2,kids:2,reserve:0,cuisines:[],red:['lamb_au'],chicken:'ch_fresh',fish:'safi',
-  allow:{red:true,chicken:true,fish:true,sea:true,veg:true},pattern:'mixed',outDays:[5,6],outBudget:120};
-let S=structuredClone(DEFAULTS), PR={}, CUSTOM=[], PLAN=null;
-function load(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S=Object.assign(structuredClone(DEFAULTS),d.s||{});S.allow=Object.assign({},DEFAULTS.allow,S.allow);PR=d.pr||{};CUSTOM=d.custom||[];PLAN=d.plan||null;}}catch(e){}
+  allow:{red:true,chicken:true,fish:true,sea:true,veg:true},pattern:'mixed',outDays:[5,6],outBudget:120,start:nextSunday()};
+let S=structuredClone(DEFAULTS), PR={}, CUSTOM=[], MONTH=null, W=0; // W: week index, -1 = month overview
+function load(){try{const d=JSON.parse(localStorage.getItem(LS)||'null')||JSON.parse(localStorage.getItem('mizaniya-v1')||'null');
+  if(d){S=Object.assign(structuredClone(DEFAULTS),d.s||{});S.allow=Object.assign({},DEFAULTS.allow,S.allow);PR=d.pr||{};CUSTOM=d.custom||[];MONTH=d.month||null;W=d.w??0;}}catch(e){}
   CUSTOM.forEach(m=>CATALOG[m.id]={n:m.n,g:'red',p:m.p,custom:true});}
-function save(){try{localStorage.setItem(LS,JSON.stringify({s:S,pr:PR,custom:CUSTOM,plan:PLAN}))}catch(e){}}
+function save(){try{localStorage.setItem(LS,JSON.stringify({s:S,pr:PR,custom:CUSTOM,month:MONTH,w:W}))}catch(e){}}
 const price=k=>(PR[k]??CATALOG[k]?.p??0);
 const unit=k=>CATALOG[k]?.u||'kg';
 const redTypes=()=>Object.keys(CATALOG).filter(k=>CATALOG[k].g==='red');
@@ -316,6 +352,12 @@ const fmt=n=>(Math.round(n)).toLocaleString('en-US')+' د.إ';
 const fmt1=n=>(n<10?n.toFixed(1):Math.round(n).toLocaleString('en-US'))+' د.إ';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ============ DATES ============ */
+function sundayOf(s){const d=new Date((s||nextSunday())+'T00:00:00');d.setDate(d.getDate()-d.getDay());return d;}
+function dayDate(w,d){const x=sundayOf(MONTH?.start||S.start);x.setDate(x.getDate()+w*7+d);return x;}
+const dstr=x=>x.getDate()+' '+AR_MONTHS[x.getMonth()];
+const weekRange=w=>{const a=dayDate(w,0),b=dayDate(w,6);return a.getMonth()===b.getMonth()?`${a.getDate()}–${b.getDate()} ${AR_MONTHS[b.getMonth()]}`:`${dstr(a)} – ${dstr(b)}`;};
 
 /* ============ COST ============ */
 function proteinKey(r,meat){if(r.p==='red')return meat||S.red[0]||'lamb_au';if(r.p==='chicken')return S.chicken;if(r.p==='fish')return S.fish;return null;}
@@ -348,42 +390,49 @@ function buildSlots(){
   }
   return slots;
 }
-function pool(){
-  return R.filter(r=>(!S.cuisines.length||S.cuisines.includes(r.c))&&S.allow[r.p]&&(r.p!=='red'||S.red.length));
-}
+function pool(){return R.filter(r=>(!S.cuisines.length||S.cuisines.includes(r.c))&&S.allow[r.p]&&(r.p!=='red'||S.red.length));}
 const outCost=()=>S.outDays.length*(+S.outBudget||0);
 const available=()=>(+S.budget||0)-outCost()-(+S.reserve||0);
-function planCost(p){return p.slots.reduce((a,s)=>a+dishCost(RBY[s.rid],s.meat,s.days.length),0);}
-function scorePlan(slots,avail){
+const weekCook=wk=>wk.slots.reduce((a,s)=>a+dishCost(RBY[s.rid],s.meat,s.days.length),0);
+const weekOut=wk=>wk.outDays.length*(+S.outBudget||0);
+function scorePlan(slots,avail,seen){
   let cost=0,pen=0,reds=0;const cs=new Set(),ps=new Set();
   slots.forEach((s,i)=>{const r=RBY[s.rid];cost+=dishCost(r,s.meat,s.days.length);cs.add(r.c);ps.add(r.p);if(r.p==='red')reds++;
+    pen+=(seen[r.id]||0)*2.5; // already used elsewhere this month
     if(i&&RBY[slots[i-1].rid].p===r.p)pen+=2;if(i&&RBY[slots[i-1].rid].c===r.c&&S.cuisines.length!==1)pen+=.7;});
   if(slots.length>2&&reds/slots.length>.6)pen+=3;
   const over=Math.max(0,cost-avail);
-  return {cost,score:-over*10-pen+cs.size*.4+ps.size*.6+(over?0:4*cost/Math.max(1,avail))+Math.random()*2.5};
+  return -over*10-pen+cs.size*.4+ps.size*.6+(over?0:4*cost/Math.max(1,avail))+Math.random()*2.5;
 }
-function generate(){
-  const slots=buildSlots(),P=pool(),avail=available();
-  if(!P.length){toast('ما في طبخات تطابق اختياراتك — وسّع المطابخ أو أنواع الطبخات');return false;}
-  let best=null;
-  for(let t=0;t<3000;t++){
+function generateWeek(seen){
+  const slots=buildSlots(),P=pool(),avail=available();let best=null;
+  for(let t=0;t<2500;t++){
     const used=new Set();
     const cand=slots.map(s=>{
       let opts=P.filter(r=>!used.has(r.id));if(!opts.length)opts=P;
       const r=opts[Math.floor(Math.random()*opts.length)];used.add(r.id);
       return {days:s.days,rid:r.id,meat:r.p==='red'?S.red[Math.floor(Math.random()*S.red.length)]:null};
     });
-    const sc=scorePlan(cand,avail);
-    if(!best||sc.score>best.score)best={score:sc.score,slots:cand};
+    const sc=scorePlan(cand,avail,seen);
+    if(!best||sc>best.score)best={score:sc,slots:cand};
   }
-  PLAN={slots:best.slots,outDays:[...S.outDays],checked:{},at:Date.now()};
-  save();return true;
+  return {slots:best.slots,outDays:[...S.outDays],checked:{}};
 }
+function seenExcept(skip){const seen={};MONTH?.weeks.forEach((wk,i)=>{if(i!==skip)wk.slots.forEach(s=>seen[s.rid]=(seen[s.rid]||0)+1)});return seen;}
+function generateMonth(){
+  if(!pool().length){toast('ما في طبخات تطابق اختياراتك — وسّع المطابخ أو أنواع الطبخات');return false;}
+  MONTH={start:iso(sundayOf(S.start)),weeks:[],locked:null};
+  for(let w=0;w<WEEKS;w++)MONTH.weeks.push(generateWeek(seenExcept(-1)));
+  W=0;save();return true;
+}
+function regenWeek(w){if(!pool().length)return;MONTH.weeks[w]=generateWeek(seenExcept(w));save();}
 
 /* ============ RENDER: SETUP ============ */
 function chip(label,pressed,on,extra=''){const b=document.createElement('button');b.type='button';b.className='chip';b.setAttribute('aria-pressed',pressed);b.innerHTML=label+extra;b.onclick=on;return b;}
 function renderSetup(){
-  for(const id of['budget','adults','kids','reserve','outBudget']){const el=$('#'+id);el.value=S[id];el.oninput=()=>{S[id]=el.value===''?0:+el.value;save();}}
+  for(const id of['budget','adults','kids','reserve','outBudget']){const el=$('#'+id);el.value=S[id];el.oninput=()=>{S[id]=el.value===''?0:+el.value;save();renderMonthHint();}}
+  const st=$('#start');st.value=S.start;st.onchange=()=>{if(st.value){S.start=st.value;save();renderMonthHint();}};
+  renderMonthHint();
   const cz=$('#cuisines');cz.innerHTML='';
   cz.append(chip('أي مطبخ',!S.cuisines.length,()=>{S.cuisines=[];save();renderSetup();}));
   for(const[k,v]of Object.entries(CUISINES))cz.append(chip(v,S.cuisines.includes(k),()=>{
@@ -401,6 +450,10 @@ function renderSetup(){
   DAYS.forEach((d,i)=>od.append(chip(d,S.outDays.includes(i),()=>{
     S.outDays=S.outDays.includes(i)?S.outDays.filter(x=>x!==i):[...S.outDays,i].sort();save();renderSetup();})));
 }
+function renderMonthHint(){
+  const a=sundayOf(S.start),b=new Date(a);b.setDate(b.getDate()+WEEKS*7-1);
+  $('#monthHint').innerHTML=`الشهر: من <b>الأحد ${dstr(a)}</b> إلى <b>السبت ${dstr(b)}</b> · ميزانية الشهر <b>${fmt((+S.budget||0)*WEEKS)}</b>`;
+}
 
 /* ============ RENDER: PLAN ============ */
 function eatOutIdea(pp){
@@ -409,14 +462,31 @@ function eatOutIdea(pp){
   if(pp<45)return 'مندي أو مشاوي من مطعم عائلي';
   return 'مطعم عائلي أو سي فود';
 }
+function weekTabs(includeMonth){
+  let h='<div class="weeks" role="tablist">';
+  if(includeMonth)h+=`<button class="wk ${W<0?'on':''}" data-w="-1"><b>📅 الشهر</b><span>الملخص</span></button>`;
+  for(let w=0;w<WEEKS;w++)h+=`<button class="wk ${W===w?'on':''}" data-w="${w}"><b>الأسبوع ${w+1}</b><span>${weekRange(w)}</span></button>`;
+  return h+'</div>';
+}
+function bindWeekTabs(el,rerender){el.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{W=+b.dataset.w;save();rerender();});}
+function lockBar(){
+  if(MONTH.locked)return `<div class="alert ok lockbar"><span>✅ خطة الشهر معتمدة من ${dstr(new Date(MONTH.locked))}.</span><button class="btn ghost small" id="unlock">تعديل الخطة</button></div>`;
+  return `<div class="alert warn lockbar"><span>📝 هذي مسودة. راجع الأسابيع الأربعة، بدّل اللي ما يعجبك، وبعدين اعتمدها.</span><button class="btn small" id="lock">✅ اعتماد خطة الشهر</button></div>`;
+}
+function bindLock(el){
+  el.querySelector('#lock')?.addEventListener('click',()=>{MONTH.locked=Date.now();save();renderPlan();toast('تم اعتماد خطة الشهر ✔');});
+  el.querySelector('#unlock')?.addEventListener('click',()=>{MONTH.locked=null;save();renderPlan();});
+}
 function renderPlan(){
   const el=$('#tab-plan');
-  if(!PLAN){el.innerHTML=`<div class="empty"><p>ما في خطة بعد.</p><button class="btn" onclick="showTab('setup')">روح للإعدادات</button></div>`;return;}
-  const avail=available(),cook=planCost(PLAN),out=S.outDays.length*(+S.outBudget||0),res=+S.reserve||0,budget=+S.budget||0;
+  if(!MONTH){el.innerHTML=`<div class="empty"><p>ما في خطة بعد.</p><button class="btn" onclick="showTab('setup')">روح للإعدادات</button></div>`;return;}
+  if(W<0){renderMonth(el);return;}
+  const wk=MONTH.weeks[W],locked=!!MONTH.locked;
+  const avail=available(),cook=weekCook(wk),out=weekOut(wk),res=+S.reserve||0,budget=+S.budget||0;
   const total=cook+out+res,left=budget-total;
   const pct=x=>budget>0?Math.min(100,x/budget*100):0;
-  let h=`<div class="sum">
-    <div class="stat"><span>الميزانية</span><b>${fmt(budget)}</b></div>
+  let h=weekTabs(true)+lockBar()+`<div class="sum">
+    <div class="stat"><span>ميزانية الأسبوع</span><b>${fmt(budget)}</b></div>
     <div class="stat"><span>طبخ البيت</span><b>${fmt(cook)}</b></div>
     <div class="stat"><span>أكل من برا${res?' + المحجوز':''}</span><b>${fmt(out+res)}</b></div>
     <div class="stat ${left>=0?'ok':'bad'}"><span>${left>=0?'يتبقى':'زيادة'}</span><b>${fmt(Math.abs(left))}</b></div></div>
@@ -424,77 +494,155 @@ function renderPlan(){
   if(avail<=0)h+=`<div class="alert bad">ميزانية الأكل من برا والمحجوز أكبر من ميزانية الأسبوع كلها. قلّل أيام الأكل من برا أو ميزانيتها.</div>`;
   else if(left<0){
     const cheapest=redTypes().sort((a,b)=>price(a)-price(b))[0];
-    const alt=PLAN.slots.reduce((a,s)=>a+dishCost(RBY[s.rid],RBY[s.rid].p==='red'?cheapest:s.meat,s.days.length),0);
+    const alt=wk.slots.reduce((a,s)=>a+dishCost(RBY[s.rid],RBY[s.rid].p==='red'?cheapest:s.meat,s.days.length),0);
     const save1=cook-alt;
-    h+=`<div class="alert bad"><b>الخطة أعلى من الميزانية بـ ${fmt(-left)}.</b> `+
+    h+=`<div class="alert bad"><b>الأسبوع أعلى من الميزانية بـ ${fmt(-left)}.</b> `+
       (save1>1?`لو استخدمت <b>${esc(CATALOG[cheapest].n)}</b> بدل الأنواع الحالية توفر حوالي <b>${fmt(save1)}</b>. `:'')+
-      `جرّب «اقترح غيرها»، أو بدّل طبخة غالية بطبخة دجاج أو نباتية، أو قلّل أيام الأكل من برا.</div>`;
+      `جرّب «اقترح غيرها»، أو بدّل طبخة غالية بطبخة دجاج أو نباتية.</div>`;
   }
-  h+=`<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap"><button class="btn ghost" id="regen">🔄 اقترح غيرها</button><button class="btn ghost" onclick="showTab('shop')">🛒 قائمة المشتريات</button></div>`;
+  h+=`<div class="actions"><button class="btn" id="shareW">📤 واتساب</button><button class="btn ghost" id="printW">🖨️ طباعة</button>${locked?'':'<button class="btn ghost" id="regen">🔄 اقترح غيرها</button>'}<button class="btn ghost" id="toShop">🛒 المشتريات</button></div>`;
   const pp=people()?(+S.outBudget||0)/people():0;
   for(let d=0;d<7;d++){
-    if(S.outDays.includes(d)){
-      h+=`<div class="day out"><div class="dn">${DAYS[d]}</div><div class="dish"><h3>🛵 أكل من برا</h3>
+    const dl=`<div class="dn">${DAYS[d]}<small>${dstr(dayDate(W,d))}</small></div>`;
+    if(wk.outDays.includes(d)){
+      h+=`<div class="day out">${dl}<div class="dish"><h3>🛵 أكل من برا</h3>
         <div class="muted" style="font-size:14px">ميزانية ${fmt(+S.outBudget||0)} — حوالي ${fmt1(pp)} للشخص. اقتراح: ${eatOutIdea(pp)}</div></div></div>`;continue;}
-    const si=PLAN.slots.findIndex(s=>s.days.includes(d));
-    if(si<0){h+=`<div class="day left"><div class="dn">${DAYS[d]}</div><div class="muted">الخطة تغيرت — اضغط «اقترح غيرها»</div></div>`;continue;}
-    const s=PLAN.slots[si],r=RBY[s.rid];
-    if(s.days[0]!==d){h+=`<div class="day left"><div class="dn">${DAYS[d]}</div><div class="muted">♻️ باقي طبخة ${DAYS[s.days[0]]}: <b style="color:var(--ink)">${esc(r.n)}</b></div></div>`;continue;}
+    const si=wk.slots.findIndex(s=>s.days.includes(d));
+    if(si<0){h+=`<div class="day left">${dl}<div class="muted">الإعدادات تغيرت — اضغط «اقترح غيرها»</div></div>`;continue;}
+    const s=wk.slots[si],r=RBY[s.rid];
+    if(s.days[0]!==d){h+=`<div class="day left">${dl}<div class="muted">♻️ باقي طبخة ${DAYS[s.days[0]]}: <b style="color:var(--ink)">${esc(r.n)}</b></div></div>`;continue;}
     const items=dishItems(r,s.meat,s.days.length),cost=items.reduce((a,o)=>a+o.cost,0);
     const pk=proteinKey(r,s.meat);
-    const meatSel=r.p==='red'?`<select data-meat="${si}" aria-label="نوع اللحم">${redTypes().map(k=>`<option value="${k}" ${k===pk?'selected':''}>${esc(CATALOG[k].n)} (${price(k)}/كغ)</option>`).join('')}</select>`:'';
-    h+=`<div class="day"><div class="dn">${DAYS[d]}${s.days.length>1?`<small>+ ${DAYS[s.days[1]]}</small>`:''}</div>
+    const meatSel=r.p==='red'&&!locked?`<select data-meat="${si}" aria-label="نوع اللحم">${redTypes().map(k=>`<option value="${k}" ${k===pk?'selected':''}>${esc(CATALOG[k].n)} (${price(k)}/كغ)</option>`).join('')}</select>`:'';
+    h+=`<div class="day">${dl}
       <div class="dish"><h3>${esc(r.n)}</h3>
-      <div class="tags"><span class="tag">${CUISINES[r.c]}</span>${pk?`<span class="tag">${esc(CATALOG[pk].n)}</span>`:`<span class="tag">${PCATS[r.p]}</span>`}${s.days.length>1?'<span class="tag two">تكفي ليومين</span>':''}</div>
-      <div class="bar"><span class="price">${fmt(cost)} <small>· ${fmt1(cost/s.days.length/Math.max(1,people()))} للشخص باليوم</small></span>${meatSel}<button class="btn ghost small" data-swap="${si}">بدّل</button></div>
+      <div class="tags"><span class="tag">${CUISINES[r.c]}</span>${pk?`<span class="tag">${esc(CATALOG[pk].n)}</span>`:`<span class="tag">${PCATS[r.p]}</span>`}${s.days.length>1?`<span class="tag two">تكفي ليومين</span>`:''}</div>
+      <div class="bar"><span class="price">${fmt(cost)} <small>· ${fmt1(cost/s.days.length/Math.max(1,people()))} للشخص باليوم</small></span>${meatSel}${locked?'':`<button class="btn ghost small" data-swap="${si}">بدّل</button>`}</div>
       <details><summary>المكونات والكميات (${s.days.length>1?'ليومين':'ليوم'})</summary><table>${items.map(o=>`<tr><td>${esc(CATALOG[o.k].n)}</td><td class="q">${qtyStr(o.k,o.amt)}</td><td class="n">${fmt1(o.cost)}</td></tr>`).join('')}</table></details>
       </div></div>`;
   }
-  h+=`<p class="muted" style="font-size:12px">الكميات للطبخة الرئيسية (الغدا) لـ ${S.adults} كبار و${S.kids} صغار. الأسعار تقديرية — عدّلها من تبويب «الأسعار» حسب السوق اللي تشتري منه.</p>`;
+  h+=`<p class="muted" style="font-size:12px">الكميات للطبخة الرئيسية (الغدا) لـ ${S.adults} كبار و${S.kids} صغار. الأسعار تقديرية — عدّلها من تبويب «الأسعار».</p>`;
   el.innerHTML=h;
-  $('#regen').onclick=()=>{if(generate()){renderPlan();toast('خطة جديدة 👌');}};
-  el.querySelectorAll('[data-meat]').forEach(sel=>sel.onchange=()=>{PLAN.slots[+sel.dataset.meat].meat=sel.value;save();renderPlan();});
+  bindWeekTabs(el,renderPlan);bindLock(el);
+  $('#regen')?.addEventListener('click',()=>{regenWeek(W);renderPlan();toast(`اقتراح جديد للأسبوع ${W+1} 👌`);});
+  $('#shareW').onclick=()=>shareText(weekText(W));
+  $('#printW').onclick=()=>printWeeks([W]);
+  $('#toShop').onclick=()=>showTab('shop');
+  el.querySelectorAll('[data-meat]').forEach(sel=>sel.onchange=()=>{wk.slots[+sel.dataset.meat].meat=sel.value;save();renderPlan();});
   el.querySelectorAll('[data-swap]').forEach(b=>b.onclick=()=>openSwap(+b.dataset.swap));
 }
+function renderMonth(el){
+  const budget=+S.budget||0,res=+S.reserve||0;let tot=0;
+  let rows='';
+  MONTH.weeks.forEach((wk,w)=>{const c=weekCook(wk),o=weekOut(wk),t=c+o+res;tot+=t;
+    const dishes=wk.slots.map(s=>esc(RBY[s.rid].n)).join('، ');
+    rows+=`<div class="mweek"><div class="mh"><b>الأسبوع ${w+1}</b><span class="muted">${weekRange(w)}</span><span class="mc ${t>budget?'bad':'ok'}">${fmt(t)}</span></div>
+      <div class="muted" style="font-size:13px">${dishes}</div>
+      <div class="actions" style="margin:8px 0 0"><button class="btn ghost small" data-open="${w}">عرض</button><button class="btn ghost small" data-share="${w}">📤 واتساب</button><button class="btn ghost small" data-print="${w}">🖨️ طباعة</button></div></div>`;});
+  const mb=budget*WEEKS,left=mb-tot;
+  el.innerHTML=weekTabs(true)+lockBar()+`<div class="sum">
+    <div class="stat"><span>ميزانية الشهر</span><b>${fmt(mb)}</b></div>
+    <div class="stat"><span>المتوقع</span><b>${fmt(tot)}</b></div>
+    <div class="stat ${left>=0?'ok':'bad'}"><span>${left>=0?'يتبقى':'زيادة'}</span><b>${fmt(Math.abs(left))}</b></div>
+    <div class="stat"><span>عدد الطبخات</span><b>${MONTH.weeks.reduce((a,wk)=>a+wk.slots.length,0)}</b></div></div>
+    <div class="card">${rows}</div>
+    <div class="actions"><button class="btn" id="printM">🖨️ طباعة الشهر كامل</button><button class="btn ghost" id="shareM">📤 مشاركة ملخص الشهر</button></div>`;
+  bindWeekTabs(el,renderPlan);bindLock(el);
+  el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{W=+b.dataset.open;save();renderPlan();});
+  el.querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>shareText(weekText(+b.dataset.share)));
+  el.querySelectorAll('[data-print]').forEach(b=>b.onclick=()=>printWeeks([+b.dataset.print]));
+  $('#printM').onclick=()=>printWeeks([0,1,2,3]);
+  $('#shareM').onclick=()=>shareText(monthText());
+}
 function openSwap(si){
-  const s=PLAN.slots[si],cur=RBY[s.rid],used=new Set(PLAN.slots.map(x=>x.rid));
-  const others=planCost(PLAN)-dishCost(cur,s.meat,s.days.length);
-  const room=available()-others;
+  const wk=MONTH.weeks[W],s=wk.slots[si],cur=RBY[s.rid],used=new Set(wk.slots.map(x=>x.rid));
+  const others=weekCook(wk)-dishCost(cur,s.meat,s.days.length);
+  const room=available()-others,seen=seenExcept(W);
   const list=pool().filter(r=>r.id===cur.id||!used.has(r.id)).map(r=>{
     const meat=r.p==='red'?(cur.p==='red'&&s.meat?s.meat:S.red[0]):null;
     return {r,meat,cost:dishCost(r,meat,s.days.length)};}).sort((a,b)=>a.cost-b.cost);
-  $('#swapTitle').textContent=`بدّل طبخة ${DAYS[s.days[0]]}`;
-  $('#swapList').innerHTML=`<p class="muted" style="font-size:13px;margin:4px 10px 8px">المتاح لهالطبخة ضمن الميزانية: <b>${fmt(Math.max(0,room))}</b></p>`+
-    list.map(o=>`<button class="opt ${o.cost>room?'over':''}" data-rid="${o.r.id}" data-meat="${o.meat||''}"><span class="t"><b>${esc(o.r.n)}${o.r.id===cur.id?' ✓':''}</b><span>${CUISINES[o.r.c]} · ${o.meat?esc(CATALOG[o.meat].n):PCATS[o.r.p]}</span></span><span class="c">${fmt(o.cost)}</span></button>`).join('');
+  $('#swapTitle').textContent=`بدّل طبخة ${DAYS[s.days[0]]} ${dstr(dayDate(W,s.days[0]))}`;
+  $('#swapList').innerHTML=`<p class="muted" style="font-size:13px;margin:4px 10px 8px">المتاح لهالطبخة ضمن ميزانية الأسبوع: <b>${fmt(Math.max(0,room))}</b></p>`+
+    list.map(o=>`<button class="opt ${o.cost>room?'over':''}" data-rid="${o.r.id}" data-meat="${o.meat||''}"><span class="t"><b>${esc(o.r.n)}${o.r.id===cur.id?' ✓':''}</b><span>${CUISINES[o.r.c]} · ${o.meat?esc(CATALOG[o.meat].n):PCATS[o.r.p]}${seen[o.r.id]?' · موجودة بأسبوع ثاني':''}</span></span><span class="c">${fmt(o.cost)}</span></button>`).join('');
   $('#swapList').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{s.rid=b.dataset.rid;s.meat=b.dataset.meat||null;save();$('#swap').close();renderPlan();});
   $('#swap').showModal();
 }
 
-/* ============ RENDER: SHOP ============ */
-function shopAgg(){
+/* ============ SHARE / PRINT ============ */
+function shopAgg(wk){
   const agg={};
-  for(const s of PLAN.slots)for(const o of dishItems(RBY[s.rid],s.meat,s.days.length)){agg[o.k]=agg[o.k]||{amt:0,cost:0};agg[o.k].amt+=o.amt;agg[o.k].cost+=o.cost;}
+  for(const s of wk.slots)for(const o of dishItems(RBY[s.rid],s.meat,s.days.length)){agg[o.k]=agg[o.k]||{amt:0,cost:0};agg[o.k].amt+=o.amt;agg[o.k].cost+=o.cost;}
   return agg;
 }
+function dayLines(w){
+  const wk=MONTH.weeks[w];
+  return DAYS.map((dn,d)=>{
+    const label=`${dn} ${dstr(dayDate(w,d))}`;
+    if(wk.outDays.includes(d))return {label,text:`🛵 أكل من برا (${fmt(+S.outBudget||0)})`,out:true};
+    const s=wk.slots.find(s=>s.days.includes(d));if(!s)return {label,text:'—'};
+    const r=RBY[s.rid],pk=proteinKey(r,s.meat);
+    if(s.days[0]!==d)return {label,text:`♻️ باقي ${r.n}`,left:true};
+    return {label,text:r.n+(r.p==='red'?` (${CATALOG[pk].n})`:'')+(s.days.length>1?' — تكفي ليومين':''),cost:dishCost(r,s.meat,s.days.length)};
+  });
+}
+function weekText(w){
+  const wk=MONTH.weeks[w],agg=shopAgg(wk);
+  let t=`🗓️ خطة الأكل — الأسبوع ${w+1} (${weekRange(w)})\n👨‍👩‍👧‍👦 ${S.adults} كبار و${S.kids} صغار\n\n`;
+  dayLines(w).forEach(l=>t+=`• ${l.label}: ${l.text}\n`);
+  t+=`\n💰 طبخ البيت: ${fmt(weekCook(wk))} | أكل من برا: ${fmt(weekOut(wk))}\n\n🛒 المشتريات:\n`;
+  for(const g of Object.keys(GROUPS)){const ks=Object.keys(agg).filter(k=>CATALOG[k].g===g);if(!ks.length)continue;t+=`\n${GROUPS[g]}:\n`;ks.forEach(k=>t+=`- ${CATALOG[k].n}: ${qtyStr(k,agg[k].amt)}\n`);}
+  return t;
+}
+function monthText(){
+  let t=`📅 خطة أكل الشهر (${weekRange(0).split('–')[0].trim()} – ${dstr(dayDate(3,6))})\n`;
+  MONTH.weeks.forEach((wk,w)=>{t+=`\nالأسبوع ${w+1} (${weekRange(w)}):\n`;dayLines(w).forEach(l=>{if(!l.left)t+=`• ${l.label}: ${l.text}\n`;});});
+  const tot=MONTH.weeks.reduce((a,wk)=>a+weekCook(wk)+weekOut(wk)+(+S.reserve||0),0);
+  return t+`\n💰 المتوقع للشهر: ${fmt(tot)} من ${fmt((+S.budget||0)*WEEKS)}`;
+}
+function shareText(t){
+  if(navigator.share)navigator.share({text:t}).catch(()=>{});
+  else window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
+}
+function printWeeks(ws){
+  const res=+S.reserve||0;
+  let h='';
+  ws.forEach((w,i)=>{
+    const wk=MONTH.weeks[w],agg=shopAgg(wk),cook=weekCook(wk),out=weekOut(wk);
+    h+=`<div class="pweek${i?' brk':''}"><h1>خطة الأكل — الأسبوع ${w+1}</h1><p class="pm">${weekRange(w)} · ${S.adults} كبار و${S.kids} صغار · ميزانية الأسبوع ${fmt(+S.budget||0)}${MONTH.locked?' · ✅ معتمدة':''}</p>
+      <table class="pt"><thead><tr><th>اليوم</th><th>الطبخة</th><th>التكلفة</th></tr></thead><tbody>`+
+      dayLines(w).map(l=>`<tr class="${l.out?'po':''}"><td>${l.label}</td><td>${esc(l.text)}</td><td>${l.cost?fmt(l.cost):''}</td></tr>`).join('')+
+      `</tbody></table><p class="pm"><b>طبخ البيت:</b> ${fmt(cook)} · <b>أكل من برا:</b> ${fmt(out)}${res?` · <b>محجوز:</b> ${fmt(res)}`:''} · <b>المجموع:</b> ${fmt(cook+out+res)}</p>
+      <h2>قائمة المشتريات</h2><div class="pshop">`;
+    for(const g of Object.keys(GROUPS)){const ks=Object.keys(agg).filter(k=>CATALOG[k].g===g);if(!ks.length)continue;
+      h+=`<div class="pg"><h3>${GROUPS[g]}</h3>`+ks.map(k=>`<div class="pi"><span class="box"></span>${esc(CATALOG[k].n)} <span class="pq">${qtyStr(k,agg[k].amt)}</span></div>`).join('')+'</div>';}
+    h+='</div></div>';
+  });
+  $('#printArea').innerHTML=h;
+  setTimeout(()=>window.print(),50);
+}
+
+/* ============ RENDER: SHOP ============ */
 function renderShop(){
   const el=$('#tab-shop');
-  if(!PLAN){el.innerHTML=`<div class="empty">اعمل خطة أول من الإعدادات.</div>`;return;}
-  const agg=shopAgg();let total=0,h='<div class="card shop">';
+  if(!MONTH){el.innerHTML=`<div class="empty">اعمل خطة أول من الإعدادات.</div>`;return;}
+  if(W<0)W=0;
+  const wk=MONTH.weeks[W],agg=shopAgg(wk);let total=0,h=weekTabs(false)+'<div class="card shop">';
   for(const g of Object.keys(GROUPS)){
     const ks=Object.keys(agg).filter(k=>CATALOG[k].g===g).sort((a,b)=>agg[b].cost-agg[a].cost);if(!ks.length)continue;
     h+=`<h3>${GROUPS[g]}</h3><table>`;
-    for(const k of ks){total+=agg[k].cost;const done=PLAN.checked?.[k];
+    for(const k of ks){total+=agg[k].cost;const done=wk.checked?.[k];
       h+=`<tr class="${done?'done':''}"><td style="width:28px"><input type="checkbox" data-k="${k}" ${done?'checked':''} aria-label="${esc(CATALOG[k].n)}"></td><td>${esc(CATALOG[k].n)}</td><td class="q">${qtyStr(k,agg[k].amt)}</td><td class="n">${fmt1(agg[k].cost)}</td></tr>`;}
     h+='</table>';
   }
   h+=`<p style="margin:14px 0 0;font-weight:800;display:flex;justify-content:space-between"><span>المجموع التقريبي</span><span>${fmt(total)}</span></p>
     <p class="muted" style="font-size:12px;margin:4px 0 0">البهارات والزيت محسوبة بقدر الاستهلاك — إذا عندك منها بالبيت شطّبها.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="shareShop">📤 شارك القائمة (واتساب)</button><button class="btn ghost" id="copyShop">نسخ</button></div>`;
+    <div class="actions"><button class="btn" id="shareShop">📤 واتساب</button><button class="btn ghost" id="printShop">🖨️ طباعة</button><button class="btn ghost" id="copyShop">نسخ</button></div>`;
   el.innerHTML=h;
-  el.querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=()=>{PLAN.checked=PLAN.checked||{};PLAN.checked[c.dataset.k]=c.checked;save();c.closest('tr').classList.toggle('done',c.checked);});
-  const text=()=>{let t='🛒 مشتريات الأسبوع\n';for(const g of Object.keys(GROUPS)){const ks=Object.keys(agg).filter(k=>CATALOG[k].g===g);if(!ks.length)continue;t+=`\n${GROUPS[g]}:\n`;ks.forEach(k=>t+=`- ${CATALOG[k].n}: ${qtyStr(k,agg[k].amt)}\n`);}return t+`\nالتكلفة التقريبية: ${fmt(total)}`;};
-  $('#copyShop').onclick=()=>navigator.clipboard?.writeText(text()).then(()=>toast('انسخت ✔'),()=>toast('ما قدرت أنسخ'));
-  $('#shareShop').onclick=()=>{const t=text();if(navigator.share)navigator.share({text:t}).catch(()=>{});else window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');};
+  bindWeekTabs(el,renderShop);
+  el.querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=()=>{wk.checked=wk.checked||{};wk.checked[c.dataset.k]=c.checked;save();c.closest('tr').classList.toggle('done',c.checked);});
+  $('#copyShop').onclick=()=>navigator.clipboard?.writeText(weekText(W)).then(()=>toast('انسخت ✔'),()=>toast('ما قدرت أنسخ'));
+  $('#shareShop').onclick=()=>shareText(weekText(W));
+  $('#printShop').onclick=()=>printWeeks([W]);
 }
 
 /* ============ RENDER: PRICES ============ */
@@ -512,7 +660,8 @@ function renderPrices(){
   h+=`<div style="margin-top:16px"><button class="btn ghost" id="resetPrices">رجّع الأسعار الافتراضية</button></div></div>`;
   el.innerHTML=h;
   el.querySelectorAll('[data-p]').forEach(i=>i.onchange=()=>{const v=parseFloat(i.value);if(isNaN(v)||v<0)return;PR[i.dataset.p]=v;save();toast('انحفظ السعر');});
-  el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k=b.dataset.del;CUSTOM=CUSTOM.filter(m=>m.id!==k);delete CATALOG[k];S.red=S.red.filter(x=>x!==k);if(PLAN)PLAN.slots.forEach(s=>{if(s.meat===k)s.meat=S.red[0]||'lamb_au'});save();renderPrices();});
+  el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k=b.dataset.del;CUSTOM=CUSTOM.filter(m=>m.id!==k);delete CATALOG[k];S.red=S.red.filter(x=>x!==k);
+    MONTH?.weeks.forEach(wk=>wk.slots.forEach(s=>{if(s.meat===k)s.meat=S.red[0]||'lamb_au'}));save();renderPrices();});
   $('#addMeat').onclick=()=>{const n=$('#newMeatN').value.trim(),p=parseFloat($('#newMeatP').value);if(!n||isNaN(p)){toast('اكتب الاسم والسعر');return;}
     const id='c_'+Date.now();CUSTOM.push({id,n,p});CATALOG[id]={n,g:'red',p,custom:true};save();renderPrices();toast('انضاف ✔');};
   $('#resetPrices').onclick=()=>{if(confirm('ترجع كل الأسعار للافتراضي؟')){PR={};save();renderPrices();}};
@@ -531,12 +680,12 @@ document.querySelectorAll('nav [role=tab]').forEach(b=>b.onclick=()=>showTab(b.d
 $('#swapClose').onclick=()=>$('#swap').close();
 $('#go').onclick=()=>{
   if(!(+S.adults>0)){toast('حط عدد الكبار');return;}
-  if(S.allow.red&&!S.red.length&&!S.allow.chicken&&!S.allow.fish&&!S.allow.sea&&!S.allow.veg){toast('اختار نوع لحم واحد على الأقل');return;}
-  if(generate())showTab('plan');
+  if(MONTH?.locked&&!confirm('عندك خطة شهر معتمدة. تبي تستبدلها بخطة جديدة؟'))return;
+  if(generateMonth())showTab('plan');
 };
 load();
 let start='setup';try{start=localStorage.getItem(LS+'-tab')||'setup'}catch(e){}
-showTab(PLAN?start:'setup');
+showTab(MONTH?start:'setup');
 </script>
 </body>
 </html>
